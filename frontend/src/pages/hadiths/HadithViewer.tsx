@@ -1,332 +1,907 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import { RefreshCw, Search, BookOpen, Sparkles, Volume2, Square } from 'lucide-react';
+import {
+    Search, Bookmark, BookmarkCheck, ArrowLeft, BookOpen,
+    Clock, Check, Share2, RotateCcw, Sparkles, GraduationCap,
+    Smile, ChevronLeft, ChevronRight, Loader2, Star, Hash
+} from 'lucide-react';
+import {
+    hadithLibrary,
+    HADITH_TOPICS_A_TO_Z,
+    HADITH_COLLECTIONS,
+    HADITH_ALPHABET,
+    AuthenticHadith,
+    HadithGrading,
+} from '../../data/hadithLibrary';
+import {
+    HADITH_BOOK_LIST,
+    HADITH_BOOKS_INDEX,
+    HadithBookSlug,
+    LiveHadithEntry,
+    fetchBookSection,
+    fetchSingleHadith,
+} from '../../utils/hadithApi';
 import { useGamification } from '../../contexts/GamificationContext';
-import { curatedHadiths, HadithItem } from '../../data/curatedHadiths';
-import { playAiVoice, stopCurrentAiVoice, VoicePlaybackController } from '../../utils/aiVoice';
+import { useAudience } from '../../contexts/AudienceContext';
+import { playAiVoice, stopCurrentAiVoice, waitVoicePause, VoicePlaybackController } from '../../utils/aiVoice';
+import PlayExplainBar from '../../components/PlayExplainBar';
 
-const HadithViewer = () => {
-    const [hadith, setHadith] = useState<HadithItem | null>(null);
-    const [loading, setLoading] = useState(false);
-    const [searchQuery, setSearchQuery] = useState('');
-    const [topic, setTopic] = useState('Anger Management');
-    const [speakingTrack, setSpeakingTrack] = useState<'none' | 'urdu' | 'english'>('none');
-    const activeVoiceRef = useRef<VoicePlaybackController | null>(null);
-    const { addPoints, unlockAchievement } = useGamification();
+const PAGE_SIZE = 15;
+
+export default function HadithViewer() {
+    const [searchParams] = useSearchParams();
+    const {
+        exploredHadiths,
+        markHadithExplored,
+        hadithBookmarks,
+        toggleHadithBookmark,
+        isHadithBookmarked,
+        lastReadHadith,
+        setLastReadHadith,
+    } = useGamification();
+    const { setAudience, isKids } = useAudience();
+
+    const initialTopic = searchParams.get('topic');
+    const [mode, setMode] = useState<'books' | 'topics'>(initialTopic ? 'topics' : 'books');
+
+    // --- Complete 4 Books State ---
+    const [activeBook, setActiveBook] = useState<HadithBookSlug>('bukhari');
+    const [activeSection, setActiveSection] = useState<number>(1);
+    const [chapterHadiths, setChapterHadiths] = useState<LiveHadithEntry[]>([]);
+    const [loadingChapter, setLoadingChapter] = useState<boolean>(false);
+    const [chapterError, setChapterError] = useState<string>('');
+    const [chapterPage, setChapterPage] = useState<number>(1);
+    const [chapterSearch, setChapterSearch] = useState<string>('');
+    const [jumpNumber, setJumpNumber] = useState<string>('');
+    const [jumpResult, setJumpResult] = useState<LiveHadithEntry | null>(null);
+    const [jumpLoading, setJumpLoading] = useState<boolean>(false);
+
+    // --- Curated A-Z Topics State ---
+    const [searchQuery, setSearchQuery] = useState(searchParams.get('q') || '');
+    const [selectedLetter, setSelectedLetter] = useState<string>('ALL');
+    const [selectedTopic, setSelectedTopic] = useState<string>(initialTopic || 'ALL');
+    const [selectedCollection, setSelectedCollection] = useState<string>('All Collections');
+    const [selectedGrading, setSelectedGrading] = useState<'ALL' | HadithGrading>('ALL');
+    const [showOnlySaved, setShowOnlySaved] = useState<boolean>(false);
+
+    // --- Shared Voice / Explain / Copy State ---
+    const [playingId, setPlayingId] = useState<string | null>(null);
+    const [speakingStep, setSpeakingStep] = useState<string>('');
+    const [expandedExplainId, setExpandedExplainId] = useState<string | null>(null);
+    const [copiedId, setCopiedId] = useState<string | null>(null);
+    const activeControllerRef = useRef<VoicePlaybackController | null>(null);
+
+    const bookMeta = HADITH_BOOKS_INDEX[activeBook];
 
     const stopVoice = () => {
-        if (activeVoiceRef.current) {
-            try { activeVoiceRef.current.stop(); } catch {}
-            activeVoiceRef.current = null;
+        if (activeControllerRef.current) {
+            try { activeControllerRef.current.stop(); } catch {}
+            activeControllerRef.current = null;
         }
         stopCurrentAiVoice();
-        setSpeakingTrack('none');
-    };
-
-    const speakUrdu = () => {
-        if (!hadith?.hadithUrdu) return;
-        if (speakingTrack === 'urdu') {
-            stopVoice();
-            return;
-        }
-        stopVoice();
-        setSpeakingTrack('urdu');
-        const ctrl = playAiVoice(hadith.hadithUrdu, {
-            lang: 'ur-PK',
-            onEnd: () => {
-                setSpeakingTrack('none');
-                activeVoiceRef.current = null;
-            },
-            onError: () => stopVoice()
-        });
-        activeVoiceRef.current = ctrl;
-    };
-
-    const speakEnglish = () => {
-        if (!hadith?.hadithEnglish) return;
-        if (speakingTrack === 'english') {
-            stopVoice();
-            return;
-        }
-        stopVoice();
-        setSpeakingTrack('english');
-        const ctrl = playAiVoice(hadith.hadithEnglish, {
-            lang: 'en-US',
-            onEnd: () => {
-                setSpeakingTrack('none');
-                activeVoiceRef.current = null;
-            },
-            onError: () => stopVoice()
-        });
-        activeVoiceRef.current = ctrl;
-    };
-
-    const fetchHadithByTopic = async (selectedTopic: string) => {
-        stopVoice();
-        setLoading(true);
-        setTopic(selectedTopic);
-
-        // 1. Check curated authentic database first for instant loading
-        const curatedList = curatedHadiths[selectedTopic];
-        if (curatedList && curatedList.length > 0) {
-            // Pick a random gem if multiple exist for this topic
-            const randomItem = curatedList[Math.floor(Math.random() * curatedList.length)];
-            setHadith(randomItem);
-            setLoading(false);
-            addPoints(15);
-            unlockAchievement('hadith_hero');
-            return;
-        }
-
-        // 2. Fetch from backend /api/hadith
-        try {
-            const res = await fetch('/api/hadith', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ topic: selectedTopic })
-            });
-
-            if (res.ok) {
-                const data = await res.json();
-                if (data && (data.hadithUrdu || data.hadithEnglish)) {
-                    setHadith({
-                        header: data.header || "Sahih al-Bukhari",
-                        hadithNumber: data.hadithNumber ? String(data.hadithNumber) : "Sahih",
-                        bookSlug: data.bookSlug || selectedTopic,
-                        hadithUrdu: data.hadithUrdu || data.hadithEnglish,
-                        hadithEnglish: data.hadithEnglish || data.hadithUrdu
-                    });
-                    addPoints(15);
-                    unlockAchievement('hadith_hero');
-                    setLoading(false);
-                    return;
-                }
-            }
-            throw new Error("Could not load dynamic Hadith");
-        } catch (error) {
-            console.error("Error fetching Hadith:", error);
-            // Fallback to default
-            const fallback = curatedHadiths["General Wisdom"][0];
-            setHadith(fallback);
-        } finally {
-            setLoading(false);
-        }
+        setPlayingId(null);
+        setSpeakingStep('');
     };
 
     useEffect(() => {
-        window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-        // Start with Anger Management as shown in user screenshot
-        fetchHadithByTopic('Anger Management');
+        const handleStop = () => stopVoice();
+        window.addEventListener('app:stop_all_audio', handleStop);
         return () => {
+            window.removeEventListener('app:stop_all_audio', handleStop);
             stopVoice();
         };
     }, []);
 
-    const topics = [
-        "Anger Management", "General Wisdom", "Manners", "Parents", "Charity", 
-        "Patience", "Honesty", "Knowledge", "Neighbors", "Forgiveness", 
-        "Prayer", "Cleanliness", "Kindness", "Gratitude", "Humility"
-    ];
+    // Fetch live section whenever active book or chapter changes
+    useEffect(() => {
+        if (mode !== 'books') return;
+        let cancelled = false;
+        setLoadingChapter(true);
+        setChapterError('');
+        setChapterPage(1);
+        setJumpResult(null);
+
+        fetchBookSection(activeBook, activeSection)
+            .then(items => {
+                if (!cancelled) {
+                    setChapterHadiths(items);
+                    setLoadingChapter(false);
+                }
+            })
+            .catch(() => {
+                if (!cancelled) {
+                    setChapterError('Could not load this chapter right now. Please try another chapter or check your connection.');
+                    setLoadingChapter(false);
+                }
+            });
+
+        return () => { cancelled = true; };
+    }, [activeBook, activeSection, mode]);
+
+    const handleSelectBook = (slug: HadithBookSlug) => {
+        stopVoice();
+        setActiveBook(slug);
+        setActiveSection(HADITH_BOOKS_INDEX[slug].books[0]?.number || 1);
+        setChapterSearch('');
+        setJumpResult(null);
+    };
+
+    const handleJumpSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        const num = parseInt(jumpNumber.trim(), 10);
+        if (isNaN(num) || num < 1 || num > bookMeta.totalHadiths) {
+            setChapterError(`Please enter a valid Hadith number between 1 and ${bookMeta.totalHadiths}.`);
+            return;
+        }
+        setChapterError('');
+        setJumpLoading(true);
+        stopVoice();
+        try {
+            const single = await fetchSingleHadith(activeBook, num);
+            if (!single) {
+                setChapterError(`Hadith #${num} was not found in ${bookMeta.name}.`);
+                setJumpResult(null);
+            } else {
+                setJumpResult(single);
+            }
+        } catch {
+            setChapterError(`Unable to fetch Hadith #${num} right now.`);
+        } finally {
+            setJumpLoading(false);
+        }
+    };
+
+    const playTriple = async (id: string, arabic: string, urdu: string, english: string, onRecord: () => void) => {
+        if (playingId === id) {
+            stopVoice();
+            return;
+        }
+        stopVoice();
+        onRecord();
+        setPlayingId(id);
+
+        try {
+            if (arabic) {
+                setSpeakingStep('1/3 Arabic (عربی)');
+                const c1 = playAiVoice(arabic, { lang: 'ar-SA' });
+                activeControllerRef.current = c1;
+                await c1.promise;
+                await waitVoicePause(380);
+            }
+            if (urdu) {
+                setSpeakingStep('2/3 Urdu (اردو ترجمہ)');
+                const c2 = playAiVoice('اردو ترجمہ: ' + urdu, { lang: 'ur-PK' });
+                activeControllerRef.current = c2;
+                await c2.promise;
+                await waitVoicePause(380);
+            }
+            if (english) {
+                setSpeakingStep('3/3 English');
+                const c3 = playAiVoice('English translation: ' + english, { lang: 'en-GB' });
+                activeControllerRef.current = c3;
+                await c3.promise;
+            }
+        } finally {
+            setPlayingId(null);
+            setSpeakingStep('');
+            activeControllerRef.current = null;
+        }
+    };
+
+    const recordLiveRead = (h: LiveHadithEntry) => {
+        const chapterTitle = bookMeta.books.find(b => b.number === activeSection)?.title || h.bookName;
+        markHadithExplored(`${h.bookName} #${h.hadithNumber}`);
+        setLastReadHadith({
+            id: `live-${h.bookSlug}-${h.hadithNumber}`,
+            topic: chapterTitle,
+            header: h.bookName,
+            hadithNumber: String(h.hadithNumber),
+            narrator: h.bookName,
+            englishSnippet: (h.english || h.urdu || h.arabic).slice(0, 140),
+            arabicSnippet: h.arabic.slice(0, 180),
+        });
+    };
+
+    const recordTopicRead = (h: AuthenticHadith) => {
+        markHadithExplored(h.topic);
+        setLastReadHadith({
+            id: h.id,
+            topic: h.topic,
+            header: h.collection,
+            hadithNumber: h.hadithNumber,
+            narrator: h.narrator,
+            englishSnippet: h.english.slice(0, 140),
+            arabicSnippet: h.arabic,
+        });
+    };
+
+    const handleCopy = async (id: string, text: string) => {
+        try {
+            await navigator.clipboard.writeText(text);
+            setCopiedId(id);
+            setTimeout(() => setCopiedId(null), 2000);
+        } catch {}
+    };
+
+    // Filtered live chapter hadiths
+    const filteredChapterHadiths = useMemo(() => {
+        const q = chapterSearch.trim().toLowerCase();
+        const base = jumpResult ? [jumpResult] : chapterHadiths;
+        if (!q) return base;
+        return base.filter(h =>
+            String(h.hadithNumber).includes(q) ||
+            h.english.toLowerCase().includes(q) ||
+            h.urdu.includes(chapterSearch.trim()) ||
+            h.arabic.includes(chapterSearch.trim())
+        );
+    }, [chapterHadiths, chapterSearch, jumpResult]);
+
+    const totalPages = Math.max(1, Math.ceil(filteredChapterHadiths.length / PAGE_SIZE));
+    const pagedChapterHadiths = filteredChapterHadiths.slice((chapterPage - 1) * PAGE_SIZE, chapterPage * PAGE_SIZE);
+
+    // Filtered curated A-Z hadiths
+    const filteredTopics = useMemo(() => {
+        const q = searchQuery.trim().toLowerCase();
+        return hadithLibrary.filter(h => {
+            if (showOnlySaved && !isHadithBookmarked(h.id)) return false;
+            if (selectedLetter !== 'ALL' && h.letter !== selectedLetter) return false;
+            if (selectedTopic !== 'ALL' && h.topic !== selectedTopic) return false;
+            if (selectedCollection !== 'All Collections' && h.collection !== selectedCollection) return false;
+            if (selectedGrading !== 'ALL' && h.grading !== selectedGrading) return false;
+            if (!q) return true;
+            return (
+                h.topic.toLowerCase().includes(q) ||
+                h.english.toLowerCase().includes(q) ||
+                h.urdu.includes(searchQuery.trim()) ||
+                h.arabic.includes(searchQuery.trim()) ||
+                h.narrator.toLowerCase().includes(q) ||
+                h.collection.toLowerCase().includes(q) ||
+                h.hadithNumber.includes(q)
+            );
+        });
+    }, [searchQuery, selectedLetter, selectedTopic, selectedCollection, selectedGrading, showOnlySaved, isHadithBookmarked]);
+
+    const sectionIdx = bookMeta.books.findIndex(b => b.number === activeSection);
+    const currentSectionMeta = bookMeta.books[sectionIdx] || bookMeta.books[0];
 
     return (
-        <div className="min-h-screen bg-amber-50 pb-32 pt-10 px-4 sm:px-8 lg:px-12 xl:px-16 flex flex-col items-center font-sans selection:bg-yellow-200 selection:text-amber-900 w-full">
-            <div className="w-full max-w-[1600px]">
-                <motion.div 
-                    initial={{ y: -50, opacity: 0 }}
-                    animate={{ y: 0, opacity: 1 }}
-                    className="text-center mb-10"
-                >
-                    <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border-2 border-amber-200 text-amber-500 font-black uppercase tracking-wide mb-4 shadow-sm">
-                        <Sparkles size={16} className="fill-amber-500" /> Wisdom of the Prophet (ﷺ)
-                    </div>
-                    <h1 className="text-5xl md:text-7xl font-black text-amber-500 mb-4 drop-shadow-[0_2px_0_rgba(0,0,0,0.1)]">
-                        Hadith <span className="text-amber-400">Heroes</span>
-                    </h1>
-                    <p className="text-amber-800/70 font-bold text-lg md:text-xl max-w-2xl mx-auto">
-                        Collect shiny stars of wisdom! Pick a topic to learn what our beloved Prophet (ﷺ) taught us.
-                    </p>
-                </motion.div>
+        <div className="min-h-screen bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] bg-fixed bg-sky-300 font-sans pb-36 pt-6 px-4 sm:px-6 lg:px-10">
+            <div className="max-w-6xl mx-auto space-y-6">
 
-                {/* Search / Topic Input */}
-                <div className="relative mb-12 w-full">
-                    <div className="flex flex-wrap justify-center gap-3 mb-8 max-w-5xl mx-auto">
-                        {topics.map((t, i) => (
-                            <motion.button
-                                key={t}
-                                initial={{ scale: 0, opacity: 0 }}
-                                animate={{ scale: 1, opacity: 1 }}
-                                transition={{ delay: i * 0.03 }}
-                                onClick={() => fetchHadithByTopic(t)}
-                                className={`px-6 py-3 rounded-2xl text-sm md:text-base font-black transition-all border-2 shadow-[0_4px_0_rgba(0,0,0,0.1)] active:shadow-none active:translate-y-[4px] cursor-pointer ${
-                                    topic === t 
-                                    ? 'bg-amber-400 text-white border-amber-500 shadow-amber-600' 
-                                    : 'bg-white text-amber-600 border-amber-100 hover:bg-amber-50 hover:border-amber-200'
+                {/* Top Bar */}
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <Link
+                        to="/"
+                        className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border-4 border-white shadow-[0_4px_0_rgba(0,0,0,0.08)] font-black text-slate-800 text-sm hover:-translate-y-0.5 transition-all"
+                    >
+                        <ArrowLeft size={16} />
+                        <span>Home</span>
+                    </Link>
+
+                    <div className="flex items-center gap-2.5 flex-wrap">
+                        <Link
+                            to="/bookmarks"
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-amber-400 text-slate-900 font-black text-xs shadow-[0_3px_0_#b45309]"
+                        >
+                            <Bookmark size={14} />
+                            <span>Saved ({hadithBookmarks.length})</span>
+                        </Link>
+                        <div className="inline-flex rounded-full bg-white p-1 border-2 border-white shadow-sm">
+                            <button
+                                type="button"
+                                onClick={() => setAudience('kids')}
+                                className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black cursor-pointer ${
+                                    isKids ? 'bg-amber-500 text-white' : 'text-slate-600'
                                 }`}
                             >
-                                {t}
-                            </motion.button>
-                        ))}
-                    </div>
-
-                    <div className="relative max-w-3xl mx-auto">
-                        <Search className="absolute left-5 top-5 text-amber-300" size={24} strokeWidth={3} />
-                        <input 
-                            type="text" 
-                            placeholder="Type any topic (e.g. Cats, Friends, Smile, Parents)..." 
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            onKeyDown={(e) => {
-                                if (e.key === 'Enter' && searchQuery.trim()) {
-                                    fetchHadithByTopic(searchQuery.trim());
-                                }
-                            }}
-                            className="w-full pl-14 pr-32 py-5 rounded-3xl border-4 border-amber-200 focus:border-amber-400 focus:outline-none text-amber-900 font-black placeholder:text-amber-300/70 bg-white shadow-xl text-lg"
-                        />
-                        <button 
-                            onClick={() => searchQuery.trim() && fetchHadithByTopic(searchQuery.trim())}
-                            className="absolute right-3 top-3 bottom-3 bg-amber-500 text-white px-7 rounded-2xl font-black hover:bg-amber-600 transition shadow-md active:scale-95 text-lg cursor-pointer"
-                        >
-                            Go! 🚀
-                        </button>
+                                <Smile size={13} /> Kids
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setAudience('adults')}
+                                className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black cursor-pointer ${
+                                    !isKids ? 'bg-emerald-600 text-white' : 'text-slate-600'
+                                }`}
+                            >
+                                <GraduationCap size={13} /> Adults
+                            </button>
+                        </div>
                     </div>
                 </div>
 
-                {/* Hadith Card */}
-                <motion.div 
-                    key={hadith?.hadithNumber || hadith?.hadithEnglish || 'loading'}
-                    initial={{ scale: 0.95, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    className="w-full bg-white rounded-[3rem] p-6 sm:p-10 md:p-16 shadow-2xl border-8 border-amber-100 relative overflow-hidden min-h-[460px] flex flex-col justify-center"
-                >
-                    {/* Decorative Background Accents */}
-                    <div className="absolute top-0 right-0 w-48 h-48 bg-amber-50 rounded-full -mr-16 -mt-16 opacity-60" />
-                    <div className="absolute bottom-0 left-0 w-48 h-48 bg-yellow-50 rounded-full -ml-12 -mb-12 opacity-60" />
-                    <div className="absolute top-1/2 left-10 w-24 h-24 bg-orange-50 rounded-full blur-xl opacity-70" />
-                    
-                    {loading ? (
-                        <div className="flex flex-col items-center justify-center h-full gap-6 relative z-10 py-16">
-                            <div className="w-20 h-20 border-8 border-amber-100 border-t-amber-400 rounded-full animate-spin" />
-                            <p className="text-amber-500 font-black text-xl animate-bounce">Finding an authentic gem for you...</p>
+                {/* Hero Banner */}
+                <header className="bg-white/95 rounded-[2.5rem] p-6 sm:p-8 border-4 border-white shadow-[0_10px_0_rgba(0,0,0,0.08)] space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-4">
+                        <div>
+                            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-100 text-amber-900 font-black text-xs uppercase tracking-wider mb-2">
+                                <Star size={14} className="fill-amber-500 text-amber-500" />
+                                <span>24,356 Complete Authentic Hadiths</span>
+                            </div>
+                            <h1 className="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight">
+                                Hadith Library
+                            </h1>
+                            <p className="text-sm sm:text-base font-bold text-slate-600 mt-1 max-w-2xl">
+                                Read every Hadith from #1 to the very end across Sahih al-Bukhari, Sahih Muslim, Sunan Abu Dawood, and Jami’ at-Tirmidhi — or explore A–Z life topics.
+                            </p>
                         </div>
-                    ) : hadith ? (
-                        <div className="relative z-10 text-center">
-                            
-                            {/* TOP BADGE: EXACT HADITH SOURCE & NUMBER */}
-                            <div className="inline-flex flex-col sm:flex-row items-center gap-3.5 mb-8 bg-amber-50 px-6 sm:px-8 py-3.5 rounded-2xl border-2 border-amber-200 shadow-xs">
-                                <div className="p-2.5 bg-amber-400 rounded-xl text-white shadow-xs">
-                                    <BookOpen size={24} strokeWidth={3} />
-                                </div>
-                                <div className="text-center sm:text-left">
-                                    <div className="flex items-center justify-center sm:justify-start gap-2 flex-wrap">
-                                        <h3 className="font-black text-amber-900 text-lg sm:text-xl leading-none">
-                                            {hadith.header}
-                                        </h3>
-                                        {hadith.hadithNumber && (
-                                            <span className="bg-amber-200/90 text-amber-950 text-xs sm:text-sm font-black px-2.5 py-0.5 rounded-lg border border-amber-300">
-                                                Hadith #{hadith.hadithNumber}
-                                            </span>
-                                        )}
-                                    </div>
-                                    <div className="flex items-center justify-center sm:justify-start gap-2 mt-1.5 flex-wrap">
-                                        <p className="text-xs font-black text-amber-700 uppercase tracking-wider">
-                                            {hadith.bookSlug}
-                                        </p>
-                                        {hadith.hadithNumber && (
-                                            <span className="text-[11px] font-bold text-amber-900 bg-white/90 px-2 py-0.5 rounded-md border border-amber-200" dir="rtl">
-                                                حدیث نمبر: {hadith.hadithNumber}
-                                            </span>
-                                        )}
-                                    </div>
-                                </div>
-                            </div>
-                            
-                            {/* 1. URDU HADITH: NATURAL, BEAUTIFUL READABLE SIZE */}
-                            <div className="mb-8 relative px-2 sm:px-6 text-center" dir="rtl">
-                                <span className="absolute -top-6 sm:-top-8 right-2 sm:right-6 text-4xl sm:text-6xl text-amber-200/70 font-serif opacity-70 select-none">”</span>
-                                <p 
-                                    className="text-lg sm:text-xl md:text-2xl font-bold text-slate-800 leading-[2] sm:leading-[2.2] relative z-10 max-w-4xl mx-auto px-2 sm:px-6"
-                                    style={{ fontFamily: 'Noto Nastaliq Urdu, Traditional Arabic, serif' }}
-                                >
-                                    {hadith.hadithUrdu}
-                                </p>
-                                <span className="absolute -bottom-8 sm:-bottom-10 left-2 sm:left-6 text-4xl sm:text-6xl text-amber-200/70 font-serif opacity-70 select-none">“</span>
-                            </div>
-
-                            {/* Voice playback action for Urdu */}
-                            <div className="flex justify-center mb-8">
-                                <button
-                                    type="button"
-                                    onClick={speakUrdu}
-                                    className={`flex items-center gap-2 px-5 py-2.5 rounded-2xl text-xs sm:text-sm font-black transition-all shadow-xs cursor-pointer ${
-                                        speakingTrack === 'urdu'
-                                            ? 'bg-rose-500 text-white animate-pulse'
-                                            : 'bg-amber-100/80 text-amber-900 hover:bg-amber-200 border border-amber-300'
-                                    }`}
-                                >
-                                    {speakingTrack === 'urdu' ? (
-                                        <><Square size={14} fill="currentColor" /> روکیں (Stop Urdu Voice)</>
-                                    ) : (
-                                        <><Volume2 size={16} /> اردو حدیث سنیں (Listen Urdu Voice)</>
-                                    )}
-                                </button>
-                            </div>
-
-                            {/* 2. ENGLISH TRANSLATION: NATURAL COMFORTABLE FONT SIZE */}
-                            <div className="pt-6 border-t-2 border-amber-100/90 mb-8 relative px-2 sm:px-6 text-center" dir="ltr">
-                                <div className="flex items-center justify-center gap-3 mb-4 flex-wrap">
-                                    <span className="inline-block bg-amber-100/90 text-amber-900 text-xs font-black px-3.5 py-1 rounded-full uppercase tracking-wider border border-amber-200">
-                                        English Translation
-                                    </span>
-                                    <button
-                                        type="button"
-                                        onClick={speakEnglish}
-                                        className={`flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                                            speakingTrack === 'english'
-                                                ? 'bg-rose-500 text-white animate-pulse'
-                                                : 'text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200'
-                                        }`}
-                                    >
-                                        {speakingTrack === 'english' ? (
-                                            <><Square size={13} fill="currentColor" /> Stop English Voice</>
-                                        ) : (
-                                            <><Volume2 size={15} /> Listen English Voice</>
-                                        )}
-                                    </button>
-                                </div>
-                                <p className="text-sm sm:text-base md:text-lg font-medium text-slate-700 leading-relaxed max-w-3xl mx-auto">
-                                    “{hadith.hadithEnglish}”
-                                </p>
-                            </div>
-
-                            {/* "Another Gem" Button matching original design */}
-                            <div className="flex justify-center mt-8">
-                                <button 
-                                    onClick={() => fetchHadithByTopic(topic)}
-                                    className="group flex items-center gap-3 bg-white text-amber-600 px-8 py-4 rounded-2xl font-black hover:bg-amber-50 transition-all border-4 border-amber-100 shadow-[0_6px_0_#fef3c7] active:shadow-none active:translate-y-[6px] cursor-pointer text-base sm:text-lg"
-                                >
-                                    <RefreshCw size={24} strokeWidth={3} className="group-hover:rotate-180 transition-transform duration-500" />
-                                    Another Gem about {topic}
-                                </button>
-                            </div>
+                        <div className="flex gap-2 bg-slate-100 p-1.5 rounded-2xl">
+                            <button
+                                type="button"
+                                onClick={() => { stopVoice(); setMode('books'); }}
+                                className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer ${
+                                    mode === 'books'
+                                        ? 'bg-emerald-600 text-white shadow-md'
+                                        : 'text-slate-600 hover:bg-white'
+                                }`}
+                            >
+                                Complete 4 Books
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => { stopVoice(); setMode('topics'); }}
+                                className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer ${
+                                    mode === 'topics'
+                                        ? 'bg-amber-500 text-white shadow-md'
+                                        : 'text-slate-600 hover:bg-white'
+                                }`}
+                            >
+                                A–Z Life Topics
+                            </button>
                         </div>
-                    ) : (
-                        <div className="text-center text-slate-400 relative z-10 py-12">
-                            <div className="w-24 h-24 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-6">
-                                <Search size={40} className="text-slate-300" />
-                            </div>
-                            <p className="font-bold text-xl text-slate-400">Pick a topic above to find a treasure!</p>
+                    </div>
+
+                    {speakingStep && playingId && (
+                        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-sky-100 text-sky-900 font-bold text-xs">
+                            <span>Speaking: {speakingStep}</span>
                         </div>
                     )}
-                </motion.div>
+                </header>
 
-                <div className="mt-12 text-center">
-                    <p className="text-amber-800/40 text-sm font-bold uppercase tracking-widest">
-                        Authentic Knowledge • Sahih Sources • Verified Hadith References
-                    </p>
-                </div>
+                {/* Last Read Hadith Quick Resume */}
+                {lastReadHadith && (
+                    <div className="bg-amber-50 rounded-3xl p-4 sm:p-5 border-4 border-white shadow-[0_6px_0_rgba(0,0,0,0.08)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="min-w-0">
+                            <p className="text-xs font-black text-amber-800 flex items-center gap-1.5">
+                                <Clock size={14} /> Last Read: {lastReadHadith.header} #{lastReadHadith.hadithNumber} · {lastReadHadith.topic}
+                            </p>
+                            <p className="text-sm font-bold text-slate-800 truncate mt-0.5">
+                                “{lastReadHadith.englishSnippet}”
+                            </p>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                if (lastReadHadith.id.startsWith('live-')) {
+                                    const [, slug, num] = lastReadHadith.id.split('-');
+                                    setMode('books');
+                                    setActiveBook(slug as HadithBookSlug);
+                                    setJumpNumber(num);
+                                    fetchSingleHadith(slug as HadithBookSlug, Number(num)).then(res => {
+                                        if (res) setJumpResult(res);
+                                    });
+                                } else {
+                                    setMode('topics');
+                                    setSelectedTopic(lastReadHadith.topic);
+                                    setSelectedLetter('ALL');
+                                    setShowOnlySaved(false);
+                                }
+                            }}
+                            className="shrink-0 px-4 py-2 rounded-full bg-emerald-600 text-white font-black text-xs shadow-[0_3px_0_#065f46] cursor-pointer"
+                        >
+                            Resume Reading
+                        </button>
+                    </div>
+                )}
+
+                {/* ==================== MODE 1: COMPLETE 4 BOOKS (#1 TO END) ==================== */}
+                {mode === 'books' && (
+                    <div className="space-y-6">
+                        {/* 4 Book Selector Cards */}
+                        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                            {HADITH_BOOK_LIST.map(book => {
+                                const isActive = activeBook === book.slug;
+                                return (
+                                    <button
+                                        key={book.slug}
+                                        type="button"
+                                        onClick={() => handleSelectBook(book.slug)}
+                                        className={`text-left p-5 rounded-3xl border-4 transition-all cursor-pointer shadow-[0_6px_0_rgba(0,0,0,0.08)] ${
+                                            isActive
+                                                ? 'bg-emerald-600 text-white border-emerald-300 -translate-y-1'
+                                                : 'bg-white text-slate-900 border-white hover:-translate-y-1'
+                                        }`}
+                                    >
+                                        <p className={`font-arabic text-2xl text-right ${isActive ? 'text-emerald-100' : 'text-emerald-700'}`} dir="rtl">
+                                            {book.arabicName}
+                                        </p>
+                                        <h2 className="text-lg font-black mt-1">{book.name}</h2>
+                                        <p className={`text-xs font-bold mt-1 tabular-nums ${isActive ? 'text-emerald-100' : 'text-slate-500'}`}>
+                                            #1 – #{book.totalHadiths.toLocaleString()} · {book.totalBooks} Chapters
+                                        </p>
+                                    </button>
+                                );
+                            })}
+                        </div>
+
+                        {/* Chapter Picker + Jump to Exact # + Search */}
+                        <section className="bg-white rounded-3xl p-5 border-4 border-white shadow-[0_8px_0_rgba(0,0,0,0.08)] space-y-4">
+                            <div className="grid md:grid-cols-12 gap-3 items-center">
+                                <div className="md:col-span-6">
+                                    <label className="block text-[11px] font-black uppercase text-slate-500 mb-1">
+                                        Chapter / Book ({bookMeta.totalBooks} Total)
+                                    </label>
+                                    <select
+                                        value={activeSection}
+                                        onChange={(e) => { setActiveSection(Number(e.target.value)); setJumpResult(null); }}
+                                        className="w-full px-3.5 py-2.5 rounded-2xl border-2 border-slate-200 bg-slate-50 font-bold text-sm text-slate-800 focus:outline-none focus:border-emerald-500"
+                                    >
+                                        {bookMeta.books.map(b => (
+                                            <option key={b.number} value={b.number}>
+                                                {b.number}. {b.title} (#{b.first}–#{b.last})
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+
+                                <form onSubmit={handleJumpSubmit} className="md:col-span-3">
+                                    <label className="block text-[11px] font-black uppercase text-slate-500 mb-1">
+                                        Jump to Hadith # (1–{bookMeta.totalHadiths})
+                                    </label>
+                                    <div className="flex gap-1.5">
+                                        <div className="relative flex-1">
+                                            <Hash size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                                            <input
+                                                type="number"
+                                                min={1}
+                                                max={bookMeta.totalHadiths}
+                                                value={jumpNumber}
+                                                onChange={(e) => setJumpNumber(e.target.value)}
+                                                placeholder="e.g. 1"
+                                                className="w-full pl-8 pr-2 py-2.5 rounded-2xl border-2 border-slate-200 bg-slate-50 font-bold text-sm focus:outline-none focus:border-emerald-500"
+                                            />
+                                        </div>
+                                        <button
+                                            type="submit"
+                                            disabled={jumpLoading}
+                                            className="px-4 py-2 rounded-2xl bg-amber-400 text-slate-900 font-black text-xs shadow-[0_3px_0_#b45309] cursor-pointer"
+                                        >
+                                            {jumpLoading ? '...' : 'Go'}
+                                        </button>
+                                    </div>
+                                </form>
+
+                                <div className="md:col-span-3">
+                                    <label className="block text-[11px] font-black uppercase text-slate-500 mb-1">
+                                        Search This Chapter
+                                    </label>
+                                    <div className="relative">
+                                        <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                                        <input
+                                            type="text"
+                                            value={chapterSearch}
+                                            onChange={(e) => { setChapterSearch(e.target.value); setChapterPage(1); }}
+                                            placeholder="Filter text..."
+                                            className="w-full pl-8 pr-3 py-2.5 rounded-2xl border-2 border-slate-200 bg-slate-50 font-bold text-sm focus:outline-none focus:border-emerald-500"
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                                <div className="text-xs font-bold text-slate-600">
+                                    {jumpResult ? (
+                                        <span className="inline-flex items-center gap-2 text-emerald-700">
+                                            Showing exact Hadith #{jumpResult.hadithNumber} from {bookMeta.name}
+                                            <button
+                                                type="button"
+                                                onClick={() => setJumpResult(null)}
+                                                className="underline text-amber-700 cursor-pointer"
+                                            >
+                                                Back to full chapter
+                                            </button>
+                                        </span>
+                                    ) : (
+                                        <span>
+                                            Book {currentSectionMeta?.number}: <strong>{currentSectionMeta?.title}</strong> ({chapterHadiths.length} hadiths loaded)
+                                        </span>
+                                    )}
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <button
+                                        type="button"
+                                        disabled={sectionIdx <= 0}
+                                        onClick={() => setActiveSection(bookMeta.books[sectionIdx - 1].number)}
+                                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 font-black text-xs text-slate-700 disabled:opacity-40 cursor-pointer"
+                                    >
+                                        <ChevronLeft size={14} /> Prev Book
+                                    </button>
+                                    <button
+                                        type="button"
+                                        disabled={sectionIdx >= bookMeta.books.length - 1}
+                                        onClick={() => setActiveSection(bookMeta.books[sectionIdx + 1].number)}
+                                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 font-black text-xs text-slate-700 disabled:opacity-40 cursor-pointer"
+                                    >
+                                        Next Book <ChevronRight size={14} />
+                                    </button>
+                                </div>
+                            </div>
+                        </section>
+
+                        {chapterError && (
+                            <div className="bg-rose-50 border-2 border-rose-200 text-rose-800 rounded-2xl p-4 text-sm font-bold">
+                                {chapterError}
+                            </div>
+                        )}
+
+                        {loadingChapter ? (
+                            <div className="bg-white rounded-3xl p-12 border-4 border-white text-center space-y-3 shadow-md">
+                                <Loader2 className="mx-auto animate-spin text-emerald-600" size={32} />
+                                <p className="font-black text-slate-700">Loading {bookMeta.name} Chapter {activeSection} in Arabic, Urdu &amp; English...</p>
+                            </div>
+                        ) : (
+                            <div className="space-y-5">
+                                {pagedChapterHadiths.map(h => {
+                                    const id = `live-${h.bookSlug}-${h.hadithNumber}`;
+                                    const saved = isHadithBookmarked(id);
+                                    const isPlaying = playingId === id;
+                                    const isExplaining = expandedExplainId === id;
+                                    const gradeLabel = h.grades?.[0]?.grade || (h.bookSlug === 'bukhari' || h.bookSlug === 'muslim' ? 'Sahih' : 'Graded');
+
+                                    return (
+                                        <article
+                                            key={id}
+                                            className="bg-white rounded-[2rem] p-6 sm:p-7 border-4 border-white shadow-[0_8px_0_rgba(0,0,0,0.08)] space-y-5"
+                                        >
+                                            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b-2 border-slate-100">
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 font-black text-xs">
+                                                        {h.bookName} #{h.hadithNumber}
+                                                    </span>
+                                                    <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 font-black text-xs">
+                                                        {gradeLabel}
+                                                    </span>
+                                                </div>
+                                                <div className="flex items-center gap-2 flex-wrap">
+                                                    <PlayExplainBar
+                                                        isPlaying={isPlaying}
+                                                        onPlay={() => playTriple(id, h.arabic, h.urdu, h.english, () => recordLiveRead(h))}
+                                                        isExplaining={isExplaining}
+                                                        onExplain={() => {
+                                                            recordLiveRead(h);
+                                                            setExpandedExplainId(prev => (prev === id ? null : id));
+                                                        }}
+                                                    />
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => toggleHadithBookmark({
+                                                            id,
+                                                            topic: currentSectionMeta?.title || h.bookName,
+                                                            header: h.bookName,
+                                                            hadithNumber: String(h.hadithNumber),
+                                                            narrator: h.bookName,
+                                                            englishSnippet: (h.english || h.urdu).slice(0, 140),
+                                                            arabicSnippet: h.arabic.slice(0, 180),
+                                                        })}
+                                                        className={`p-2 rounded-full border-2 cursor-pointer ${
+                                                            saved ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200 hover:border-emerald-500'
+                                                        }`}
+                                                        title={saved ? 'Remove bookmark' : 'Bookmark Hadith'}
+                                                    >
+                                                        {saved ? <BookmarkCheck size={16} /> : <Bookmark size={16} />}
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleCopy(id, `${h.arabic}\n\n${h.urdu}\n\n${h.english}\n— ${h.bookName} #${h.hadithNumber}`)}
+                                                        className="p-2 rounded-full border-2 border-slate-200 text-slate-600 hover:text-slate-900 cursor-pointer"
+                                                        title="Copy Hadith"
+                                                    >
+                                                        {copiedId === id ? <Check size={16} className="text-emerald-600" /> : <Share2 size={16} />}
+                                                    </button>
+                                                </div>
+                                            </div>
+
+                                            {/* Unified Box: Arabic, Urdu, English */}
+                                            <div className="bg-gradient-to-br from-amber-50/70 via-white to-sky-50/50 rounded-3xl p-5 sm:p-6 border-2 border-amber-200/80 space-y-4">
+                                                <div className="flex items-center justify-between flex-wrap gap-2" dir="rtl">
+                                                    <span className="font-nastaliq text-base text-emerald-900 bg-emerald-100 px-3 py-0.5 rounded-full">
+                                                        حدیث مبارکہ
+                                                    </span>
+                                                    <span className="font-nastaliq text-base text-amber-900 bg-amber-100 px-3 py-0.5 rounded-full">
+                                                        فضیلت و ثواب
+                                                    </span>
+                                                </div>
+
+                                                {h.arabic && (
+                                                    <p className="font-arabic text-2xl sm:text-3xl text-slate-900 text-right leading-[2.3]" dir="rtl">
+                                                        {h.arabic}
+                                                    </p>
+                                                )}
+
+                                                {h.urdu && (
+                                                    <div className="pt-4 border-t border-amber-200/70 text-right" dir="rtl">
+                                                        <p className="font-nastaliq text-xl sm:text-2xl text-slate-800 leading-[2.4]">
+                                                            {h.urdu}
+                                                        </p>
+                                                    </div>
+                                                )}
+
+                                                {h.english && (
+                                                    <div className="pt-4 border-t border-slate-200/70">
+                                                        <p className="text-sm sm:text-base font-bold text-slate-800 leading-relaxed">
+                                                            {h.english}
+                                                        </p>
+                                                    </div>
+                                                )}
+                                            </div>
+
+                                            <AnimatePresence>
+                                                {isExplaining && (
+                                                    <motion.div
+                                                        initial={{ opacity: 0, height: 0 }}
+                                                        animate={{ opacity: 1, height: 'auto' }}
+                                                        exit={{ opacity: 0, height: 0 }}
+                                                        className="overflow-hidden"
+                                                    >
+                                                        <div className="p-4 sm:p-5 rounded-2xl bg-amber-50 border-2 border-amber-200 space-y-2">
+                                                            <p className="text-xs font-black text-amber-900 flex items-center gap-1.5">
+                                                                <Sparkles size={14} /> Reflection &amp; Source Details
+                                                            </p>
+                                                            <p className="text-sm font-medium text-slate-700 leading-relaxed">
+                                                                This narration is from <strong>{h.bookName}</strong> (Book {currentSectionMeta?.number}: {currentSectionMeta?.title}), Hadith #{h.hadithNumber}, graded <strong>{gradeLabel}</strong>. Tap <strong>Play</strong> to listen in Arabic, Urdu, and English accents, or ask about its Fiqh context inside <strong>Ask by Topic</strong>.
+                                                            </p>
+                                                        </div>
+                                                    </motion.div>
+                                                )}
+                                            </AnimatePresence>
+                                        </article>
+                                    );
+                                })}
+
+                                {/* Pagination */}
+                                {!jumpResult && totalPages > 1 && (
+                                    <div className="flex items-center justify-center gap-3 pt-2">
+                                        <button
+                                            type="button"
+                                            disabled={chapterPage <= 1}
+                                            onClick={() => { setChapterPage(p => Math.max(1, p - 1)); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                                            className="px-4 py-2 rounded-full bg-white border-2 border-white shadow-sm font-black text-xs text-slate-800 disabled:opacity-40 cursor-pointer"
+                                        >
+                                            ← Previous Page
+                                        </button>
+                                        <span className="px-4 py-2 rounded-full bg-emerald-600 text-white font-black text-xs tabular-nums">
+                                            Page {chapterPage} / {totalPages}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            disabled={chapterPage >= totalPages}
+                                            onClick={() => { setChapterPage(p => Math.min(totalPages, p + 1)); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                                            className="px-4 py-2 rounded-full bg-white border-2 border-white shadow-sm font-black text-xs text-slate-800 disabled:opacity-40 cursor-pointer"
+                                        >
+                                            Next Page →
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                    </div>
+                )}
+
+                {/* ==================== MODE 2: A-Z CURATED LIFE TOPICS ==================== */}
+                {mode === 'topics' && (
+                    <div className="space-y-5">
+                        <section className="bg-white rounded-3xl p-5 border-4 border-white shadow-[0_8px_0_rgba(0,0,0,0.08)] space-y-4">
+                            <div className="flex flex-col md:flex-row gap-3">
+                                <div className="relative flex-1">
+                                    <Search size={16} className="text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                                    <input
+                                        type="text"
+                                        value={searchQuery}
+                                        onChange={(e) => setSearchQuery(e.target.value)}
+                                        placeholder="Search topic, Arabic, Urdu, English, narrator..."
+                                        className="w-full pl-10 pr-4 py-2.5 rounded-2xl border-2 border-slate-200 bg-slate-50 font-bold text-sm focus:outline-none focus:border-amber-500"
+                                    />
+                                </div>
+                                <select
+                                    value={selectedTopic}
+                                    onChange={(e) => setSelectedTopic(e.target.value)}
+                                    className="px-3.5 py-2.5 rounded-2xl border-2 border-slate-200 bg-slate-50 font-bold text-sm"
+                                >
+                                    <option value="ALL">All Topics ({HADITH_TOPICS_A_TO_Z.length})</option>
+                                    {HADITH_TOPICS_A_TO_Z.map(t => <option key={t} value={t}>{t}</option>)}
+                                </select>
+                                <select
+                                    value={selectedCollection}
+                                    onChange={(e) => setSelectedCollection(e.target.value)}
+                                    className="px-3.5 py-2.5 rounded-2xl border-2 border-slate-200 bg-slate-50 font-bold text-sm"
+                                >
+                                    {HADITH_COLLECTIONS.map(c => <option key={c} value={c}>{c}</option>)}
+                                </select>
+                            </div>
+
+                            {/* All 32 Topic Boxes */}
+                            <div className="space-y-2">
+                                <div className="flex items-center justify-between">
+                                    <span className="text-[11px] font-black uppercase tracking-wider text-slate-500">
+                                        Browse All {HADITH_TOPICS_A_TO_Z.length} Life Topics
+                                    </span>
+                                </div>
+                                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => { setSelectedLetter('ALL'); setSelectedTopic('ALL'); }}
+                                        className={`px-3 py-2 rounded-2xl text-xs font-black border-2 text-center transition-all cursor-pointer ${
+                                            selectedTopic === 'ALL'
+                                                ? 'bg-amber-500 text-white border-amber-600 shadow-sm'
+                                                : 'bg-amber-50 text-amber-900 border-amber-200 hover:bg-amber-100'
+                                        }`}
+                                    >
+                                        All Topics ({HADITH_TOPICS_A_TO_Z.length})
+                                    </button>
+                                    {HADITH_TOPICS_A_TO_Z.map(topicName => (
+                                        <button
+                                            key={topicName}
+                                            type="button"
+                                            onClick={() => {
+                                                setSelectedLetter('ALL');
+                                                setSelectedTopic(prev => (prev === topicName ? 'ALL' : topicName));
+                                            }}
+                                            className={`px-3 py-2 rounded-2xl text-xs font-black border-2 text-left transition-all cursor-pointer truncate ${
+                                                selectedTopic === topicName
+                                                    ? 'bg-emerald-600 text-white border-emerald-700 shadow-sm'
+                                                    : 'bg-sky-50/70 text-slate-800 border-sky-200/80 hover:bg-sky-100 hover:border-sky-300'
+                                            }`}
+                                            title={topicName}
+                                        >
+                                            {topicName}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                                <div className="flex items-center gap-2 text-xs font-black">
+                                    {(['ALL', 'Sahih', 'Hasan'] as const).map(g => (
+                                        <button
+                                            key={g}
+                                            type="button"
+                                            onClick={() => setSelectedGrading(g)}
+                                            className={`px-3 py-1 rounded-full cursor-pointer ${
+                                                selectedGrading === g ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600'
+                                            }`}
+                                        >
+                                            {g === 'ALL' ? 'All Grades' : g}
+                                        </button>
+                                    ))}
+                                </div>
+                                <div className="flex items-center gap-3">
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowOnlySaved(p => !p)}
+                                        className={`px-3 py-1 rounded-full text-xs font-black border-2 cursor-pointer ${
+                                            showOnlySaved ? 'bg-amber-400 border-amber-500 text-slate-900' : 'bg-white border-slate-200 text-slate-600'
+                                        }`}
+                                    >
+                                        Bookmarked Only ({hadithBookmarks.length})
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setSearchQuery('');
+                                            setSelectedLetter('ALL');
+                                            setSelectedTopic('ALL');
+                                            setSelectedCollection('All Collections');
+                                            setSelectedGrading('ALL');
+                                            setShowOnlySaved(false);
+                                        }}
+                                        className="inline-flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-slate-900 cursor-pointer"
+                                    >
+                                        <RotateCcw size={13} /> Reset
+                                    </button>
+                                </div>
+                            </div>
+                        </section>
+
+                        <div className="space-y-5">
+                            {filteredTopics.map(hadith => {
+                                const saved = isHadithBookmarked(hadith.id);
+                                const isPlaying = playingId === hadith.id;
+                                const isExplaining = expandedExplainId === hadith.id;
+                                return (
+                                    <article
+                                        key={hadith.id}
+                                        className="bg-white rounded-[2rem] p-6 sm:p-7 border-4 border-white shadow-[0_8px_0_rgba(0,0,0,0.08)] space-y-4"
+                                    >
+                                        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b-2 border-slate-100">
+                                            <div>
+                                                <div className="flex flex-wrap items-center gap-2 text-xs font-black">
+                                                    <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-900">{hadith.topic}</span>
+                                                    <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900">{hadith.grading}</span>
+                                                    <span className="text-slate-600">{hadith.collection} #{hadith.hadithNumber}</span>
+                                                </div>
+                                                <p className="text-xs font-bold text-slate-500 mt-1">Narrated by {hadith.narrator}</p>
+                                            </div>
+                                            <div className="flex items-center gap-2">
+                                                <PlayExplainBar
+                                                    isPlaying={isPlaying}
+                                                    onPlay={() => playTriple(hadith.id, hadith.arabic, hadith.urdu, hadith.english, () => recordTopicRead(hadith))}
+                                                    isExplaining={isExplaining}
+                                                    onExplain={() => {
+                                                        recordTopicRead(hadith);
+                                                        setExpandedExplainId(prev => (prev === hadith.id ? null : hadith.id));
+                                                    }}
+                                                />
+                                                <button
+                                                    type="button"
+                                                    onClick={() => toggleHadithBookmark({
+                                                        id: hadith.id,
+                                                        topic: hadith.topic,
+                                                        header: hadith.collection,
+                                                        hadithNumber: hadith.hadithNumber,
+                                                        narrator: hadith.narrator,
+                                                        englishSnippet: hadith.english.slice(0, 140),
+                                                        arabicSnippet: hadith.arabic,
+                                                    })}
+                                                    className={`p-2 rounded-full border-2 cursor-pointer ${
+                                                        saved ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200'
+                                                    }`}
+                                                >
+                                                    {saved ? <BookmarkCheck size={16} /> : <Bookmark size={16} />}
+                                                </button>
+                                            </div>
+                                        </div>
+
+                                        <div className="bg-gradient-to-br from-amber-50/70 via-white to-sky-50/50 rounded-3xl p-5 sm:p-6 border-2 border-amber-200/80 space-y-4">
+                                            <div className="flex items-center justify-between" dir="rtl">
+                                                <span className="font-nastaliq text-base text-emerald-900 bg-emerald-100 px-3 py-0.5 rounded-full">
+                                                    حدیث مبارکہ
+                                                </span>
+                                                <span className="font-nastaliq text-base text-amber-900 bg-amber-100 px-3 py-0.5 rounded-full">
+                                                    فضیلت و ثواب
+                                                </span>
+                                            </div>
+                                            <p className="font-arabic text-2xl sm:text-3xl text-slate-900 text-right leading-[2.3]" dir="rtl">
+                                                {hadith.arabic}
+                                            </p>
+                                            <p className="font-nastaliq text-xl sm:text-2xl text-slate-800 text-right border-t border-amber-200/70 pt-3 leading-[2.4]" dir="rtl">
+                                                {hadith.urdu}
+                                            </p>
+                                            <p className="text-sm sm:text-base font-bold text-slate-800 border-t border-slate-200/70 pt-3">
+                                                “{hadith.english}”
+                                            </p>
+                                        </div>
+
+                                        <AnimatePresence>
+                                            {isExplaining && (
+                                                <motion.div
+                                                    initial={{ opacity: 0, height: 0 }}
+                                                    animate={{ opacity: 1, height: 'auto' }}
+                                                    exit={{ opacity: 0, height: 0 }}
+                                                    className="overflow-hidden"
+                                                >
+                                                    <div className="p-4 rounded-2xl bg-amber-50 border-2 border-amber-200 space-y-1.5">
+                                                        <p className="text-xs font-black text-amber-900">
+                                                            {isKids ? 'Simple Lesson for Kids' : 'Scholarly Reflection'}
+                                                        </p>
+                                                        <p className="text-sm font-bold text-slate-700 leading-relaxed">
+                                                            {isKids ? hadith.kidsNote : hadith.adultNote}
+                                                        </p>
+                                                    </div>
+                                                </motion.div>
+                                            )}
+                                        </AnimatePresence>
+                                    </article>
+                                );
+                            })}
+                            {filteredTopics.length === 0 && (
+                                <div className="bg-white rounded-3xl p-10 text-center border-4 border-white font-bold text-slate-600">
+                                    No curated hadiths match that filter. Explored {exploredHadiths.length} items so far.
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                )}
             </div>
         </div>
     );
-};
-
-export default HadithViewer;
+}

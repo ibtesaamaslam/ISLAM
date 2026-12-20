@@ -1,155 +1,212 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { BookOpen, MessageCircle, Star, Sparkles, ChevronRight, Heart, Globe } from 'lucide-react';
+import {
+    BookOpen, MessageCircle, Star, Sparkles, ChevronRight,
+    Heart, GraduationCap, Bookmark, Smile
+} from 'lucide-react';
 import DailyDhikrWidget from '../components/DailyDhikrWidget';
-import DailyStreakWidget from '../components/DailyStreakWidget';
 import PrayerTimesWidget from '../components/PrayerTimesWidget';
+import DailyWisdom from '../components/DailyWisdom';
+import { useAudience } from '../contexts/AudienceContext';
+import { useGamification } from '../contexts/GamificationContext';
 
 const Home = () => {
+    const { setAudience, isKids } = useAudience();
+    const { streak, lastReadHadith, quranBookmarks, surahBookmarks, hadithBookmarks } = useGamification();
+    const totalSaved = quranBookmarks.length + surahBookmarks.length + hadithBookmarks.length;
+
     return (
-        <div className="min-h-screen bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] bg-fixed bg-sky-300 font-sans selection:bg-yellow-300 selection:text-blue-900 pb-20 overflow-x-hidden">
-            
-            {/* Fun Background Blobs */}
+        <div className="min-h-screen bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] bg-fixed bg-sky-300 font-sans selection:bg-yellow-300 selection:text-blue-900 pb-28 overflow-x-hidden">
+
+            {/* Original Fun Background Blobs */}
             <div className="fixed inset-0 pointer-events-none overflow-hidden">
-                <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-yellow-300/40 rounded-full blur-[80px] animate-bounce duration-[5000ms]" />
-                <div className="absolute bottom-[10%] right-[-5%] w-[30%] h-[30%] bg-pink-300/40 rounded-full blur-[60px] animate-pulse" />
+                <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-yellow-300/40 rounded-full blur-[80px]" />
+                <div className="absolute bottom-[10%] right-[-5%] w-[30%] h-[30%] bg-pink-300/40 rounded-full blur-[60px]" />
                 <div className="absolute top-[40%] left-[20%] w-[20%] h-[20%] bg-lime-300/30 rounded-full blur-[50px]" />
             </div>
 
-            <div className="relative z-10 w-full px-4 sm:px-8 lg:px-12 xl:px-16 py-8">
-                
-                {/* Header / Nav */}
-                <motion.header 
-                    initial={{ y: -50, opacity: 0 }}
-                    animate={{ y: 0, opacity: 1 }}
-                    className="inline-flex items-center mb-12 bg-white/80 backdrop-blur-md p-4 pr-8 rounded-full shadow-lg border-4 border-white"
-                >
-                    <div className="flex items-center gap-4">
-                        <div className="relative w-14 h-14 bg-gradient-to-br from-rose-500 to-orange-400 rounded-2xl rotate-3 flex items-center justify-center shadow-[0_4px_0_rgba(0,0,0,0.1)] border-4 border-white group transition-transform hover:rotate-6">
-                            <Heart className="text-white fill-white/20" size={28} strokeWidth={2.5} />
-                            <Sparkles className="text-yellow-300 absolute -top-2 -right-2 animate-pulse" size={20} fill="currentColor" />
-                        </div>
-                        <div className="flex flex-col leading-none">
-                            <span className="text-2xl md:text-3xl font-black tracking-tight text-slate-800">
-                                RECLAIM <span className="text-rose-500">YOUR HEART</span>
-                            </span>
-                            <span className="text-[10px] md:text-xs font-medium text-slate-500 tracking-wide ml-1 mt-1 italic">
-                                "Verily, in the remembrance of Allah do hearts find rest."
-                            </span>
-                        </div>
-                    </div>
-                </motion.header>
+            <div className="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-8 lg:px-10 py-6">
 
-                <div className="mb-8 sm:mb-10 w-full">
-                    {/* Hero Text */}
-                    <motion.div 
-                        initial={{ y: 20, opacity: 0 }}
+                {/* Original Header / Brand Pill + Kids/Adults Toggle Stacked Left */}
+                <div className="flex flex-col items-start gap-3 mb-8 pr-28 sm:pr-44">
+                    <motion.header
+                        initial={{ y: -30, opacity: 0 }}
                         animate={{ y: 0, opacity: 1 }}
-                        transition={{ delay: 0.1 }}
-                        className="text-center max-w-4xl mx-auto"
+                        className="inline-flex items-center bg-white/90 backdrop-blur-md p-3 pr-6 rounded-full shadow-lg border-4 border-white"
                     >
-                        <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border-2 border-yellow-400 text-orange-500 font-black uppercase tracking-wide mb-4 shadow-sm">
-                            <Sparkles size={16} className="text-yellow-500 fill-yellow-500" /> Fun Learning Adventure!
+                        <div className="flex items-center gap-3">
+                            <div className="relative w-12 h-12 bg-gradient-to-br from-rose-500 to-orange-400 rounded-2xl rotate-3 flex items-center justify-center shadow-[0_4px_0_rgba(0,0,0,0.1)] border-4 border-white">
+                                <Heart className="text-white fill-white/20" size={24} strokeWidth={2.5} />
+                            </div>
+                            <div className="flex flex-col leading-none">
+                                <span className="text-xl sm:text-2xl font-black tracking-tight text-slate-800">
+                                    RECLAIM <span className="text-rose-500">YOUR HEART</span>
+                                </span>
+                                <span className="text-[10px] sm:text-xs font-medium text-slate-500 italic mt-0.5">
+                                    "Verily, in the remembrance of Allah do hearts find rest."
+                                </span>
+                            </div>
                         </div>
-                        
-                        <h1 className="text-4xl md:text-6xl xl:text-7xl font-black leading-tight mb-4 text-white drop-shadow-[0_4px_0_rgba(0,0,0,0.1)]">
-                            Learn Islam the <span className="text-yellow-300 inline-block cursor-default">Fun Way!</span> 🚀
-                        </h1>
-                        
-                        <p className="text-lg md:text-xl text-blue-950 font-bold mb-6 leading-relaxed max-w-2xl mx-auto bg-white/40 p-4 rounded-3xl backdrop-blur-sm border-2 border-white/60">
-                            Join the magical journey! Read the Quran, collect Hadith stars, and make new friends with our AI guide.
-                        </p>
+                    </motion.header>
 
-                        <div className="flex flex-wrap gap-4 justify-center">
-                            <Link 
-                                to="/quran" 
-                                className="group inline-flex items-center gap-2 px-8 py-3.5 bg-[#ff6e00] hover:bg-[#ff7700] rounded-full font-black text-white text-base sm:text-lg shadow-[0_5px_0_#c2410c,0_8px_16px_rgba(0,0,0,0.12)] hover:shadow-[0_6px_0_#c2410c,0_10px_20px_rgba(0,0,0,0.15)] hover:-translate-y-0.5 active:translate-y-[4px] active:shadow-[0_1px_0_#c2410c] transition-all duration-150 border-t border-white/30 border-b border-orange-700/50 select-none cursor-pointer"
-                            >
-                                <span>Start the Adventure</span>
-                                <ChevronRight size={20} strokeWidth={3.5} className="inline-block transition-transform group-hover:translate-x-0.5" />
-                            </Link>
-                        </div>
-                    </motion.div>
+                    {/* Kids | Adults Mode Toggle Placed Below Header Pill */}
+                    <div className="inline-flex items-center bg-white/95 rounded-full p-1 border-4 border-white shadow-md">
+                        <button
+                            type="button"
+                            onClick={() => setAudience('kids')}
+                            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-black transition-all cursor-pointer ${
+                                isKids ? 'bg-amber-400 text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                        >
+                            <Smile size={14} /> Kids
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setAudience('adults')}
+                            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-black transition-all cursor-pointer ${
+                                !isKids ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                        >
+                            <GraduationCap size={14} /> Adults
+                        </button>
+                    </div>
                 </div>
 
-                {/* Daily Streak Counter Widget */}
-                <DailyStreakWidget />
+                {/* Compact Original Hero */}
+                <motion.div
+                    initial={{ y: 20, opacity: 0 }}
+                    animate={{ y: 0, opacity: 1 }}
+                    transition={{ delay: 0.05 }}
+                    className="text-center max-w-4xl mx-auto mb-8"
+                >
+                    <div className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-white border-2 border-yellow-400 text-rose-500 font-black text-xs uppercase tracking-wide mb-4 shadow-sm">
+                        <Heart size={14} className="fill-rose-500" /> {streak} Day Streak
+                    </div>
 
-                {/* Local Prayer Times Section with Geolocation & Azan */}
-                <PrayerTimesWidget />
+                    <h1 className="text-4xl md:text-6xl font-black leading-tight mb-3 text-white drop-shadow-[0_4px_0_rgba(0,0,0,0.12)]">
+                        {isKids ? (
+                            <>Learn Islam the <span className="text-yellow-300">Inspiring Way!</span></>
+                        ) : (
+                            <>Complete <span className="text-yellow-300">Islamic Knowledge</span> Hub</>
+                        )}
+                    </h1>
 
-                {/* Daily Dhikr & Digital Tasbeeh Feature */}
-                <DailyDhikrWidget />
-
-                {/* Features Grid */}
-                <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                    <FeatureCard 
-                        to="/quran"
-                        icon={<BookOpen size={32} className="text-white" />}
-                        title="Quran Quest"
-                        desc="Read the Holy Book with a magical helper who explains everything!"
-                        delay={0.6}
-                        color="bg-emerald-400"
-                        shadow="shadow-emerald-600"
-                    />
-                    <FeatureCard 
-                        to="/hadith"
-                        icon={<Star size={32} className="text-white" />}
-                        title="Hadith Heroes"
-                        desc="Collect wisdom stars from the Prophet (PBUH) every day!"
-                        delay={0.7}
-                        color="bg-amber-400"
-                        shadow="shadow-amber-600"
-                    />
-                    <FeatureCard 
-                        to="/duas"
-                        icon={<Sparkles size={32} className="text-white" />}
-                        title="Daily Duas"
-                        desc="Authentic daily supplications with Urdu translation first, virtues, and voice!"
-                        delay={0.75}
-                        color="bg-orange-400"
-                        shadow="shadow-orange-600"
-                    />
-                    <FeatureCard 
-                        to="/discover"
-                        icon={<Globe size={32} className="text-white" />}
-                        title="Discover"
-                        desc="Explore the wonders of Islam and the world around us!"
-                        delay={0.8}
-                        color="bg-indigo-400"
-                        shadow="shadow-indigo-600"
-                    />
-                </div>
-
-                {/* Footer */}
-                <footer className="mt-20 text-center text-blue-900/60 font-bold text-sm bg-white/50 p-6 rounded-3xl backdrop-blur-sm">
-                    <p className="flex items-center justify-center gap-2">
-                        Made with <Heart size={16} className="text-red-500 fill-red-500 animate-pulse" /> for Muslim Kids everywhere!
+                    <p className="text-base md:text-lg text-blue-950 font-bold mb-6 leading-relaxed max-w-2xl mx-auto bg-white/60 px-5 py-3.5 rounded-3xl backdrop-blur-sm border-2 border-white/80">
+                        {isKids
+                            ? 'Read the Quran, explore true stories from the Prophet (ﷺ), learn kind manners, and grow your Islamic IQ every day.'
+                            : 'Timeless wisdom for real life — reconnect your heart, deepen your understanding, and discover clear, authentic Islamic guidance for your career, family, relationships, and everyday questions.'}
                     </p>
+
+                    <div className="flex flex-wrap gap-3 justify-center">
+                        <Link
+                            to="/quran"
+                            className="group inline-flex items-center gap-2 px-7 py-3 bg-[#ff6e00] hover:bg-[#ff7700] rounded-full font-black text-white text-base shadow-[0_5px_0_#c2410c,0_8px_16px_rgba(0,0,0,0.12)] hover:-translate-y-0.5 active:translate-y-[4px] active:shadow-none transition-all border-t border-white/30"
+                        >
+                            <span>Start the Adventure</span>
+                            <ChevronRight size={20} strokeWidth={3.5} className="transition-transform group-hover:translate-x-0.5" />
+                        </Link>
+                        <Link
+                            to="/bookmarks"
+                            className="inline-flex items-center gap-2 px-6 py-3 bg-white hover:bg-amber-50 rounded-full font-black text-slate-800 text-sm shadow-[0_4px_0_rgba(0,0,0,0.12)] border-2 border-white"
+                        >
+                            <Bookmark size={16} className="text-rose-500" />
+                            <span>Bookmarks ({totalSaved})</span>
+                        </Link>
+                    </div>
+                </motion.div>
+
+                {/* 4 Feature Cards Directly Below Start the Adventure */}
+                <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-7">
+                    <FeatureCard
+                        to="/quran"
+                        icon={<BookOpen size={30} className="text-white" />}
+                        title="Holy Quran"
+                        desc="Read, listen, explain, and bookmark Surahs & Ayahs."
+                        color="bg-emerald-500"
+                        hoverText="group-hover:text-emerald-600"
+                    />
+                    <FeatureCard
+                        to="/hadith"
+                        icon={<Star size={30} className="text-white" />}
+                        title="4 Hadith Books"
+                        desc="Complete Bukhari, Muslim, Abu Dawood & Tirmidhi (#1 to end)."
+                        color="bg-amber-500"
+                        hoverText="group-hover:text-amber-600"
+                    />
+                    <FeatureCard
+                        to="/learn"
+                        icon={<GraduationCap size={30} className="text-white" />}
+                        title="Learn & Way of Life"
+                        desc="Seerah, Fiqh, Morals, Social Life, Career, Music & IQ Quizzes."
+                        color="bg-purple-500"
+                        hoverText="group-hover:text-purple-600"
+                    />
+                    <FeatureCard
+                        to="/chat"
+                        icon={<MessageCircle size={30} className="text-white" />}
+                        title="Ask by Topic"
+                        desc="3–4 grounded references: Quran, Hadith & Fiqh perspective."
+                        color="bg-sky-500"
+                        hoverText="group-hover:text-sky-600"
+                    />
+                </div>
+
+                {/* Last Read Hadith Quick Resume Banner */}
+                {lastReadHadith && (
+                    <Link
+                        to="/hadith"
+                        className="mb-7 flex flex-wrap items-center justify-between gap-3 bg-amber-50/95 px-5 py-3.5 rounded-3xl border-4 border-white shadow-[0_6px_0_rgba(0,0,0,0.08)] hover:-translate-y-0.5 transition-all"
+                    >
+                        <div className="min-w-0">
+                            <span className="text-[11px] font-black uppercase text-amber-800">
+                                Continue Reading · {lastReadHadith.header} #{lastReadHadith.hadithNumber}
+                            </span>
+                            <p className="text-sm font-bold text-slate-800 truncate">
+                                “{lastReadHadith.englishSnippet}”
+                            </p>
+                        </div>
+                        <span className="text-xs font-black text-emerald-700 shrink-0">Resume Hadith →</span>
+                    </Link>
+                )}
+
+                {/* Compact 6-Prayer Strip (includes Jummah) */}
+                <div className="mb-7">
+                    <PrayerTimesWidget />
+                </div>
+
+                {/* Compact Daily Zikr & Daily Wisdom Side by Side */}
+                <div className="grid lg:grid-cols-2 gap-6 mb-8 items-stretch">
+                    <DailyDhikrWidget />
+                    <DailyWisdom />
+                </div>
+
+                {/* Clean Quick Links Footer */}
+                <footer className="mt-10 bg-white/75 backdrop-blur-sm rounded-3xl p-5 border-2 border-white flex flex-wrap items-center justify-between gap-3 text-xs font-bold text-slate-700">
+                    <span>Reclaim Your Heart — Authentic Quran, Complete Hadith &amp; Lifelong Islamic IQ</span>
+                    <div className="flex items-center gap-4">
+                        <Link to="/learn?tab=prospects" className="hover:text-emerald-700">Way of Life</Link>
+                        <Link to="/progress" className="hover:text-emerald-700">Progress</Link>
+                        <Link to="/achievements" className="hover:text-emerald-700">Badges</Link>
+                        <Link to="/bookmarks" className="hover:text-emerald-700">Bookmarks</Link>
+                    </div>
                 </footer>
             </div>
         </div>
     );
 };
 
-const FeatureCard = ({ to, icon, title, desc, delay, color, shadow }: { to: string, icon: React.ReactNode, title: string, desc: string, delay: number, color: string, shadow: string }) => (
-    <motion.div 
-        initial={{ y: 50, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ delay, type: "spring", bounce: 0.4 }}
+const FeatureCard = ({ to, icon, title, desc, color, hoverText }: { to: string; icon: React.ReactNode; title: string; desc: string; color: string; hoverText: string }) => (
+    <Link
+        to={to}
+        className="block h-full p-5 rounded-3xl bg-white border-4 border-white shadow-[0_8px_0_rgba(0,0,0,0.1)] hover:-translate-y-1.5 transition-all duration-200 group overflow-hidden relative"
     >
-        <Link to={to} className={`block h-full p-6 rounded-3xl bg-white border-4 border-white shadow-[0_8px_0_rgba(0,0,0,0.1)] hover:-translate-y-2 transition-transform duration-300 group overflow-hidden relative`}>
-            <div className={`absolute top-0 right-0 w-32 h-32 ${color} opacity-10 rounded-full -mr-10 -mt-10 group-hover:scale-150 transition-transform duration-500`} />
-            
-            <div className={`w-16 h-16 ${color} rounded-2xl flex items-center justify-center mb-4 shadow-[0_4px_0_rgba(0,0,0,0.2)]`}>
-                {icon}
-            </div>
-            
-            <h3 className="text-2xl font-black text-slate-800 mb-2 group-hover:text-blue-600 transition-colors">{title}</h3>
-            <p className="text-slate-500 font-bold leading-relaxed">{desc}</p>
-        </Link>
-    </motion.div>
+        <div className={`w-14 h-14 ${color} rounded-2xl flex items-center justify-center mb-3 shadow-[0_4px_0_rgba(0,0,0,0.18)]`}>
+            {icon}
+        </div>
+        <h3 className={`text-xl font-black text-slate-800 mb-1 ${hoverText} transition-colors`}>{title}</h3>
+        <p className="text-slate-600 font-bold text-xs sm:text-sm leading-relaxed">{desc}</p>
+    </Link>
 );
 
 export default Home;

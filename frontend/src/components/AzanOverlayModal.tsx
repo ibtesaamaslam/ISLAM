@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Volume2, VolumeX, Play, Pause, X, ChevronRight, ChevronLeft, Sparkles } from 'lucide-react';
+import { X, Sparkles } from 'lucide-react';
 import { stopAllAppMedia } from '../utils/audioStopper';
 
 interface AzanOverlayModalProps {
@@ -99,8 +99,19 @@ const AZAN_AUDIO_URLS = [
     'https://archive.org/download/AthanAlHaram3/athan_alisha_8-9-1436.mp3'
 ];
 
+const PRAYER_AZAN_TITLES: Record<string, { en: string; ar: string }> = {
+    Fajr: { en: 'Fajr Azan', ar: 'أذان الفجر' },
+    Dhuhr: { en: 'Zuhr Azan', ar: 'أذان الظهر' },
+    Zuhr: { en: 'Zuhr Azan', ar: 'أذان الظهر' },
+    Asr: { en: 'Asr Azan', ar: 'أذان العصر' },
+    Maghrib: { en: 'Maghrib Azan', ar: 'أذان المغرب' },
+    Isha: { en: 'Isha Azan', ar: 'أذان العشاء' },
+    Jummah: { en: 'Jummah Azan', ar: 'أذان الجمعة' },
+};
+
 export const AzanOverlayModal: React.FC<AzanOverlayModalProps> = ({
     isOpen,
+    prayerName,
     onClose,
     autoPlay = true
 }) => {
@@ -153,6 +164,7 @@ export const AzanOverlayModal: React.FC<AzanOverlayModalProps> = ({
         audio.onended = () => {
             setIsPlaying(false);
             setActivePhraseIdx(AZAN_PHRASES.length - 1);
+            onClose();
         };
 
         audio.onloadedmetadata = () => {
@@ -273,12 +285,20 @@ export const AzanOverlayModal: React.FC<AzanOverlayModalProps> = ({
                         <X size={18} strokeWidth={2.5} />
                     </button>
 
-                    {/* Top Simple Azan Indicator */}
-                    <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-400/20 text-amber-300 text-xs font-black uppercase tracking-widest border border-amber-400/30 mb-6">
-                        <Sparkles size={14} className="text-amber-400" />
-                        <span>The Call to Prayer (الأذان)</span>
-                        <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping" />
-                    </div>
+                    {/* Top Specific Prayer Azan Indicator */}
+                    {(() => {
+                        const meta = (prayerName && PRAYER_AZAN_TITLES[prayerName]) || {
+                            en: prayerName ? `${prayerName} Azan` : 'Azan',
+                            ar: 'الأذان',
+                        };
+                        return (
+                            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-400/20 text-amber-300 text-xs sm:text-sm font-black uppercase tracking-widest border border-amber-400/40 mb-6">
+                                <Sparkles size={14} className="text-amber-400" />
+                                <span>{meta.en} ({meta.ar})</span>
+                                <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping" />
+                            </div>
+                        );
+                    })()}
 
                     {/* Dynamic Synchronized Phrase Display: Previous phrase fades away, active phrase shines */}
                     <div className="min-h-[220px] sm:min-h-[240px] flex flex-col items-center justify-center py-4 px-2">
@@ -342,89 +362,11 @@ export const AzanOverlayModal: React.FC<AzanOverlayModalProps> = ({
                     </div>
 
                     {/* Audio Progress Bar */}
-                    <div className="w-full bg-white/10 h-1.5 rounded-full overflow-hidden mb-5">
+                    <div className="w-full bg-white/10 h-1.5 rounded-full overflow-hidden mt-2">
                         <div 
                             className="bg-gradient-to-r from-amber-400 to-yellow-300 h-full rounded-full transition-all duration-300"
                             style={{ width: `${Math.min(100, Math.max(0, progressPercent))}%` }}
                         />
-                    </div>
-
-                    {/* Clean Audio Controls */}
-                    <div className="bg-white/5 rounded-2xl p-3 border border-white/10 flex items-center justify-between gap-3 flex-wrap">
-                        {/* Prev phrase */}
-                        <button
-                            type="button"
-                            onClick={() => handleSeekPhrase(activePhraseIdx - 1)}
-                            disabled={activePhraseIdx <= 0}
-                            className="p-2 rounded-xl text-white/70 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed hover:bg-white/10 transition-all cursor-pointer"
-                            title="Previous phrase"
-                        >
-                            <ChevronLeft size={20} />
-                        </button>
-
-                        {/* Main Play/Pause Button */}
-                        <div className="flex items-center gap-3">
-                            <motion.button
-                                whileHover={{ scale: 1.08 }}
-                                whileTap={{ scale: 0.94 }}
-                                onClick={handleTogglePlay}
-                                className={`w-12 h-12 rounded-full flex items-center justify-center shadow-lg border-2 border-white cursor-pointer ${
-                                    isPlaying 
-                                        ? 'bg-amber-400 text-slate-900' 
-                                        : 'bg-emerald-500 text-white animate-pulse'
-                                }`}
-                                title={isPlaying ? "Pause Azan" : "Play Azan"}
-                            >
-                                {isPlaying ? (
-                                    <Pause size={20} strokeWidth={3} />
-                                ) : (
-                                    <Play size={20} className="ml-0.5 fill-current" strokeWidth={3} />
-                                )}
-                            </motion.button>
-
-                            <button
-                                onClick={() => setIsMuted(prev => !prev)}
-                                className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-all cursor-pointer"
-                                title={isMuted ? "Unmute" : "Mute"}
-                            >
-                                {isMuted ? <VolumeX size={16} /> : <Volume2 size={16} />}
-                            </button>
-
-                            {/* Volume Slider */}
-                            <input
-                                type="range"
-                                min="0"
-                                max="1"
-                                step="0.05"
-                                value={isMuted ? 0 : volume}
-                                onChange={(e) => {
-                                    setVolume(parseFloat(e.target.value));
-                                    if (isMuted) setIsMuted(false);
-                                }}
-                                className="w-16 sm:w-24 h-1.5 bg-white/20 rounded-lg appearance-none cursor-pointer accent-amber-400"
-                                title="Adjust Volume"
-                            />
-                        </div>
-
-                        {/* Next phrase */}
-                        <button
-                            type="button"
-                            onClick={() => handleSeekPhrase(activePhraseIdx + 1)}
-                            disabled={activePhraseIdx >= AZAN_PHRASES.length - 1}
-                            className="p-2 rounded-xl text-white/70 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed hover:bg-white/10 transition-all cursor-pointer"
-                            title="Next phrase"
-                        >
-                            <ChevronRight size={20} />
-                        </button>
-                    </div>
-
-                    <div className="mt-4">
-                        <button
-                            onClick={onClose}
-                            className="w-full py-2 bg-white/10 hover:bg-white/20 text-white font-bold text-xs rounded-xl transition-all cursor-pointer"
-                        >
-                            Close Azan
-                        </button>
                     </div>
                 </motion.div>
             </div>

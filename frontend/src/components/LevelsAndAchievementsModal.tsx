@@ -388,7 +388,7 @@ export const LevelsAndAchievementsModal: React.FC<LevelsAndAchievementsModalProp
                                                         ? 'bg-gradient-to-br from-amber-300 to-yellow-400 border-amber-300' 
                                                         : 'bg-slate-200 border-slate-300 grayscale'
                                                 }`}>
-                                                    {ach.icon || '🏅'}
+                                                    <Award size={22} className="text-[#0F5132]" />
                                                 </div>
                                                 <div className="flex-1 min-w-0">
                                                     <div className="flex items-center gap-1.5">

@@ -1,0 +1,1508 @@
+{
+  "bukhari": {
+    "slug": "bukhari",
+    "name": "Sahih al-Bukhari",
+    "arabicName": "صحيح البخاري",
+    "totalHadiths": 7563,
+    "totalBooks": 97,
+    "books": [
+      {
+        "number": 1,
+        "title": "Revelation",
+        "first": 1,
+        "last": 7
+      },
+      {
+        "number": 2,
+        "title": "Belief",
+        "first": 8,
+        "last": 58
+      },
+      {
+        "number": 3,
+        "title": "Knowledge",
+        "first": 59,
+        "last": 134
+      },
+      {
+        "number": 4,
+        "title": "Ablutions (Wudu')",
+        "first": 135,
+        "last": 247
+      },
+      {
+        "number": 5,
+        "title": "Bathing (Ghusl)",
+        "first": 248,
+        "last": 293
+      },
+      {
+        "number": 6,
+        "title": "Menstrual Periods",
+        "first": 294,
+        "last": 333
+      },
+      {
+        "number": 7,
+        "title": "Rubbing hands and feet with dust (Tayammum)",
+        "first": 334,
+        "last": 348
+      },
+      {
+        "number": 8,
+        "title": "Prayers (Salat)",
+        "first": 349,
+        "last": 520
+      },
+      {
+        "number": 9,
+        "title": "Times of the Prayers",
+        "first": 522,
+        "last": 602
+      },
+      {
+        "number": 10,
+        "title": "Call to Prayers (Adhaan)",
+        "first": 603,
+        "last": 875
+      },
+      {
+        "number": 11,
+        "title": "Friday Prayer",
+        "first": 876,
+        "last": 941
+      },
+      {
+        "number": 12,
+        "title": "Fear Prayer",
+        "first": 942,
+        "last": 947
+      },
+      {
+        "number": 13,
+        "title": "The Two Festivals (Eids)",
+        "first": 948,
+        "last": 989
+      },
+      {
+        "number": 14,
+        "title": "Witr Prayer",
+        "first": 990,
+        "last": 1004
+      },
+      {
+        "number": 15,
+        "title": "Invoking Allah for Rain (Istisqaa)",
+        "first": 1005,
+        "last": 1039
+      },
+      {
+        "number": 16,
+        "title": "Eclipses",
+        "first": 1040,
+        "last": 1066
+      },
+      {
+        "number": 17,
+        "title": "Prostration During Recital of Qur'an",
+        "first": 1067,
+        "last": 1079
+      },
+      {
+        "number": 18,
+        "title": "Shortening the Prayers (At-Taqseer)",
+        "first": 1080,
+        "last": 1119
+      },
+      {
+        "number": 19,
+        "title": "Prayer at Night (Tahajjud)",
+        "first": 1120,
+        "last": 1187
+      },
+      {
+        "number": 20,
+        "title": "Virtues of Prayer at Masjid Makkah and Madinah",
+        "first": 1188,
+        "last": 1197
+      },
+      {
+        "number": 21,
+        "title": "Actions while Praying",
+        "first": 1198,
+        "last": 1223
+      },
+      {
+        "number": 22,
+        "title": "Forgetfulness in Prayer",
+        "first": 1224,
+        "last": 1236
+      },
+      {
+        "number": 23,
+        "title": "Funerals (Al-Janaa'iz)",
+        "first": 1237,
+        "last": 1394
+      },
+      {
+        "number": 24,
+        "title": "Obligatory Charity Tax (Zakat)",
+        "first": 1395,
+        "last": 1512
+      },
+      {
+        "number": 25,
+        "title": "Hajj (Pilgrimage)",
+        "first": 1513,
+        "last": 1772
+      },
+      {
+        "number": 26,
+        "title": "`Umrah (Minor pilgrimage)",
+        "first": 1773,
+        "last": 1805
+      },
+      {
+        "number": 27,
+        "title": "Pilgrims Prevented from Completing the Pilgrimage",
+        "first": 1806,
+        "last": 1820
+      },
+      {
+        "number": 28,
+        "title": "Penalty of Hunting while on Pilgrimage",
+        "first": 1821,
+        "last": 1866
+      },
+      {
+        "number": 29,
+        "title": "Virtues of Madinah",
+        "first": 1867,
+        "last": 1890
+      },
+      {
+        "number": 30,
+        "title": "Fasting",
+        "first": 1891,
+        "last": 2007
+      },
+      {
+        "number": 31,
+        "title": "Praying at Night in Ramadaan (Taraweeh)",
+        "first": 2008,
+        "last": 2013
+      },
+      {
+        "number": 32,
+        "title": "Virtues of the Night of Qadr",
+        "first": 2014,
+        "last": 2024
+      },
+      {
+        "number": 33,
+        "title": "Retiring to a Mosque for Remembrance of Allah (I'tikaf)",
+        "first": 2025,
+        "last": 2046
+      },
+      {
+        "number": 34,
+        "title": "Sales and Trade",
+        "first": 2047,
+        "last": 2238
+      },
+      {
+        "number": 35,
+        "title": "Sales in which a Price is paid for Goods to be Delivered Later (As-Salam)",
+        "first": 2239,
+        "last": 2256
+      },
+      {
+        "number": 36,
+        "title": "Shuf'a",
+        "first": 2257,
+        "last": 2259
+      },
+      {
+        "number": 37,
+        "title": "Hiring",
+        "first": 2260,
+        "last": 2286
+      },
+      {
+        "number": 38,
+        "title": "Transferance of a Debt from One Person to Another (Al-Hawaala)",
+        "first": 2287,
+        "last": 2289
+      },
+      {
+        "number": 39,
+        "title": "Kafalah",
+        "first": 2290,
+        "last": 2298
+      },
+      {
+        "number": 40,
+        "title": "Representation, Authorization, Business by Proxy",
+        "first": 2299,
+        "last": 2319
+      },
+      {
+        "number": 41,
+        "title": "Agriculture",
+        "first": 2320,
+        "last": 2350
+      },
+      {
+        "number": 42,
+        "title": "Distribution of Water",
+        "first": 2351,
+        "last": 2383
+      },
+      {
+        "number": 43,
+        "title": "Loans, Payment of Loans, Freezing of Property, Bankruptcy",
+        "first": 2385,
+        "last": 2409
+      },
+      {
+        "number": 44,
+        "title": "Khusoomaat",
+        "first": 2410,
+        "last": 2425
+      },
+      {
+        "number": 45,
+        "title": "Lost Things Picked up by Someone (Luqatah)",
+        "first": 2426,
+        "last": 2439
+      },
+      {
+        "number": 46,
+        "title": "Oppressions",
+        "first": 2440,
+        "last": 2482
+      },
+      {
+        "number": 47,
+        "title": "Partnership",
+        "first": 2483,
+        "last": 2507
+      },
+      {
+        "number": 48,
+        "title": "Mortgaging",
+        "first": 2508,
+        "last": 2515
+      },
+      {
+        "number": 49,
+        "title": "Manumission of Slaves",
+        "first": 2517,
+        "last": 2559
+      },
+      {
+        "number": 50,
+        "title": "Makaatib",
+        "first": 2560,
+        "last": 2565
+      },
+      {
+        "number": 51,
+        "title": "Gifts",
+        "first": 2566,
+        "last": 2636
+      },
+      {
+        "number": 52,
+        "title": "Witnesses",
+        "first": 2637,
+        "last": 2689
+      },
+      {
+        "number": 53,
+        "title": "Peacemaking",
+        "first": 2690,
+        "last": 2710
+      },
+      {
+        "number": 54,
+        "title": "Conditions",
+        "first": 2712,
+        "last": 2737
+      },
+      {
+        "number": 55,
+        "title": "Wills and Testaments (Wasaayaa)",
+        "first": 2738,
+        "last": 2781
+      },
+      {
+        "number": 56,
+        "title": "Fighting for the Cause of Allah (Jihaad)",
+        "first": 2782,
+        "last": 3090
+      },
+      {
+        "number": 57,
+        "title": "One-fifth of Booty to the Cause of Allah (Khumus)",
+        "first": 3091,
+        "last": 3155
+      },
+      {
+        "number": 58,
+        "title": "Jizyah and Mawaada'ah",
+        "first": 3157,
+        "last": 3189
+      },
+      {
+        "number": 59,
+        "title": "Beginning of Creation",
+        "first": 3190,
+        "last": 3325
+      },
+      {
+        "number": 60,
+        "title": "Prophets",
+        "first": 3326,
+        "last": 3488
+      },
+      {
+        "number": 61,
+        "title": "Virtues and Merits of the Prophet (pbuh) and his Companions",
+        "first": 3489,
+        "last": 3648
+      },
+      {
+        "number": 62,
+        "title": "Companions of the Prophet",
+        "first": 3649,
+        "last": 3775
+      },
+      {
+        "number": 63,
+        "title": "Merits of the Helpers in Madinah (Ansaar)",
+        "first": 3776,
+        "last": 3948
+      },
+      {
+        "number": 64,
+        "title": "Military Expeditions led by the Prophet (pbuh) (Al-Maghaazi)",
+        "first": 3949,
+        "last": 4473
+      },
+      {
+        "number": 65,
+        "title": "Prophetic Commentary on the Qur'an (Tafseer of the Prophet (pbuh))",
+        "first": 4474,
+        "last": 4977
+      },
+      {
+        "number": 66,
+        "title": "Virtues of the Qur'an",
+        "first": 4979,
+        "last": 5062
+      },
+      {
+        "number": 67,
+        "title": "Wedlock, Marriage (Nikaah)",
+        "first": 5063,
+        "last": 5250
+      },
+      {
+        "number": 68,
+        "title": "Divorce",
+        "first": 5251,
+        "last": 5350
+      },
+      {
+        "number": 69,
+        "title": "Supporting the Family",
+        "first": 5351,
+        "last": 5372
+      },
+      {
+        "number": 70,
+        "title": "Food, Meals",
+        "first": 5373,
+        "last": 5466
+      },
+      {
+        "number": 71,
+        "title": "Sacrifice on Occasion of Birth (`Aqiqa)",
+        "first": 5467,
+        "last": 5474
+      },
+      {
+        "number": 72,
+        "title": "Hunting, Slaughtering",
+        "first": 5475,
+        "last": 5544
+      },
+      {
+        "number": 73,
+        "title": "Al-Adha Festival Sacrifice (Adaahi)",
+        "first": 5545,
+        "last": 5574
+      },
+      {
+        "number": 74,
+        "title": "Drinks",
+        "first": 5575,
+        "last": 5639
+      },
+      {
+        "number": 75,
+        "title": "Patients",
+        "first": 5640,
+        "last": 5677
+      },
+      {
+        "number": 76,
+        "title": "Medicine",
+        "first": 5678,
+        "last": 5782
+      },
+      {
+        "number": 77,
+        "title": "Dress",
+        "first": 5783,
+        "last": 5969
+      },
+      {
+        "number": 78,
+        "title": "Good Manners and Form (Al-Adab)",
+        "first": 5970,
+        "last": 6226
+      },
+      {
+        "number": 79,
+        "title": "Asking Permission",
+        "first": 6227,
+        "last": 6303
+      },
+      {
+        "number": 80,
+        "title": "Invocations",
+        "first": 6304,
+        "last": 6411
+      },
+      {
+        "number": 81,
+        "title": "To make the Heart Tender (Ar-Riqaq)",
+        "first": 6412,
+        "last": 6593
+      },
+      {
+        "number": 82,
+        "title": "Divine Will (Al-Qadar)",
+        "first": 6594,
+        "last": 6620
+      },
+      {
+        "number": 83,
+        "title": "Oaths and Vows",
+        "first": 6621,
+        "last": 6707
+      },
+      {
+        "number": 84,
+        "title": "Expiation for Unfulfilled Oaths",
+        "first": 6708,
+        "last": 6722
+      },
+      {
+        "number": 85,
+        "title": "Laws of Inheritance (Al-Faraa'id)",
+        "first": 6723,
+        "last": 6771
+      },
+      {
+        "number": 86,
+        "title": "Limits and Punishments set by Allah (Hudood)",
+        "first": 6772,
+        "last": 6860
+      },
+      {
+        "number": 87,
+        "title": "Blood Money (Ad-Diyat)",
+        "first": 6861,
+        "last": 6917
+      },
+      {
+        "number": 88,
+        "title": "Apostates",
+        "first": 6918,
+        "last": 6939
+      },
+      {
+        "number": 89,
+        "title": "(Statements made under) Coercion",
+        "first": 6940,
+        "last": 6952
+      },
+      {
+        "number": 90,
+        "title": "Tricks",
+        "first": 6953,
+        "last": 6981
+      },
+      {
+        "number": 91,
+        "title": "Interpretation of Dreams",
+        "first": 6982,
+        "last": 7047
+      },
+      {
+        "number": 92,
+        "title": "Afflictions and the End of the World",
+        "first": 7048,
+        "last": 7136
+      },
+      {
+        "number": 93,
+        "title": "Judgments (Ahkaam)",
+        "first": 7137,
+        "last": 7225
+      },
+      {
+        "number": 94,
+        "title": "Wishes",
+        "first": 7226,
+        "last": 7245
+      },
+      {
+        "number": 95,
+        "title": "Accepting Information Given by a Truthful Person",
+        "first": 7246,
+        "last": 7267
+      },
+      {
+        "number": 96,
+        "title": "Holding Fast to the Qur'an and Sunnah",
+        "first": 7268,
+        "last": 7370
+      },
+      {
+        "number": 97,
+        "title": "Oneness, Uniqueness of Allah (Tawheed)",
+        "first": 7371,
+        "last": 7563
+      }
+    ]
+  },
+  "muslim": {
+    "slug": "muslim",
+    "name": "Sahih Muslim",
+    "arabicName": "صحيح مسلم",
+    "totalHadiths": 7563,
+    "totalBooks": 56,
+    "books": [
+      {
+        "number": 1,
+        "title": "The Book of Faith",
+        "first": 93,
+        "last": 533
+      },
+      {
+        "number": 2,
+        "title": "The Book of Purification",
+        "first": 534,
+        "last": 678
+      },
+      {
+        "number": 3,
+        "title": "The Book of Menstruation",
+        "first": 679,
+        "last": 836
+      },
+      {
+        "number": 4,
+        "title": "The Book of Prayers",
+        "first": 837,
+        "last": 1160
+      },
+      {
+        "number": 5,
+        "title": "The Book of Mosques and Places of Prayer",
+        "first": 1161,
+        "last": 1569
+      },
+      {
+        "number": 6,
+        "title": "The Book of Prayer - Travellers",
+        "first": 1570,
+        "last": 1950
+      },
+      {
+        "number": 7,
+        "title": "The Book of Prayer - Friday",
+        "first": 1951,
+        "last": 2043
+      },
+      {
+        "number": 8,
+        "title": "The Book of Prayer - Two Eids",
+        "first": 2044,
+        "last": 2069
+      },
+      {
+        "number": 9,
+        "title": "The Book of Prayer - Rain",
+        "first": 2070,
+        "last": 2088
+      },
+      {
+        "number": 10,
+        "title": "The Book of Prayer - Eclipses",
+        "first": 2089,
+        "last": 2122
+      },
+      {
+        "number": 11,
+        "title": "The Book of Prayer - Funerals",
+        "first": 2123,
+        "last": 2262
+      },
+      {
+        "number": 12,
+        "title": "The Book of Zakat",
+        "first": 2263,
+        "last": 2494
+      },
+      {
+        "number": 13,
+        "title": "The Book of Fasting",
+        "first": 2495,
+        "last": 2779
+      },
+      {
+        "number": 14,
+        "title": "The Book of I'tikaf",
+        "first": 2780,
+        "last": 2790
+      },
+      {
+        "number": 15,
+        "title": "The Book of Pilgrimage",
+        "first": 2791,
+        "last": 3397
+      },
+      {
+        "number": 16,
+        "title": "The Book of Marriage",
+        "first": 388,
+        "last": 3567
+      },
+      {
+        "number": 17,
+        "title": "The Book of Suckling",
+        "first": 3568,
+        "last": 3651
+      },
+      {
+        "number": 18,
+        "title": "The Book of Divorce",
+        "first": 3652,
+        "last": 3742
+      },
+      {
+        "number": 19,
+        "title": "The Book of Invoking Curses",
+        "first": 3743,
+        "last": 3769
+      },
+      {
+        "number": 20,
+        "title": "The Book of Emancipating Slaves",
+        "first": 3770,
+        "last": 3800
+      },
+      {
+        "number": 21,
+        "title": "The Book of Transactions",
+        "first": 3801,
+        "last": 3961
+      },
+      {
+        "number": 22,
+        "title": "The Book of Musaqah",
+        "first": 3962,
+        "last": 4139
+      },
+      {
+        "number": 23,
+        "title": "The Book of the Rules of Inheritance",
+        "first": 4140,
+        "last": 4162
+      },
+      {
+        "number": 24,
+        "title": "The Book of Gifts",
+        "first": 4163,
+        "last": 4203
+      },
+      {
+        "number": 25,
+        "title": "The Book of Wills",
+        "first": 4204,
+        "last": 4234
+      },
+      {
+        "number": 26,
+        "title": "The Book of Vows",
+        "first": 4235,
+        "last": 4253
+      },
+      {
+        "number": 27,
+        "title": "The Book of Oaths",
+        "first": 4254,
+        "last": 4341
+      },
+      {
+        "number": 28,
+        "title": "The Book of Oaths, Muharibin, Qasas (Retaliation), and Diyat (Blood Money)",
+        "first": 4342,
+        "last": 4397
+      },
+      {
+        "number": 29,
+        "title": "The Book of Legal Punishments",
+        "first": 4398,
+        "last": 4469
+      },
+      {
+        "number": 30,
+        "title": "The Book of Judicial Decisions",
+        "first": 4470,
+        "last": 4497
+      },
+      {
+        "number": 31,
+        "title": "The Book of Lost Property",
+        "first": 4498,
+        "last": 4518
+      },
+      {
+        "number": 32,
+        "title": "The Book of Jihad and Expeditions",
+        "first": 4519,
+        "last": 4700
+      },
+      {
+        "number": 33,
+        "title": "The Book on Government",
+        "first": 4701,
+        "last": 4967
+      },
+      {
+        "number": 34,
+        "title": "The Book of Hunting, Slaughter, and what may be Eaten",
+        "first": 4972,
+        "last": 5063
+      },
+      {
+        "number": 35,
+        "title": "The Book of Sacrifices",
+        "first": 5064,
+        "last": 5126
+      },
+      {
+        "number": 36,
+        "title": "The Book of Drinks",
+        "first": 5114,
+        "last": 5383
+      },
+      {
+        "number": 37,
+        "title": "The Book of Clothes and Adornment",
+        "first": 5385,
+        "last": 5585
+      },
+      {
+        "number": 38,
+        "title": "The Book of Manners and Etiquette",
+        "first": 5586,
+        "last": 5645
+      },
+      {
+        "number": 39,
+        "title": "The Book of Greetings",
+        "first": 5646,
+        "last": 5861
+      },
+      {
+        "number": 40,
+        "title": "The Book Concerning the Use of Correct Words",
+        "first": 5862,
+        "last": 5884
+      },
+      {
+        "number": 41,
+        "title": "The Book of Poetry",
+        "first": 5887,
+        "last": 5896
+      },
+      {
+        "number": 42,
+        "title": "The Book of Dreams",
+        "first": 5897,
+        "last": 5937
+      },
+      {
+        "number": 43,
+        "title": "The Book of Virtues",
+        "first": 384,
+        "last": 6168
+      },
+      {
+        "number": 44,
+        "title": "The Book of the Merits of the Companions",
+        "first": 6169,
+        "last": 6499
+      },
+      {
+        "number": 45,
+        "title": "The Book of Virtue, Enjoining Good Manners, and Joining of the Ties of Kinship",
+        "first": 6500,
+        "last": 6722
+      },
+      {
+        "number": 46,
+        "title": "The Book of Destiny",
+        "first": 6723,
+        "last": 6774
+      },
+      {
+        "number": 47,
+        "title": "The Book of Knowledge",
+        "first": 6775,
+        "last": 6804
+      },
+      {
+        "number": 48,
+        "title": "The Book Pertaining to the Remembrance of Allah, Supplication, Repentance and Seeking Forgiveness",
+        "first": 6805,
+        "last": 6936
+      },
+      {
+        "number": 49,
+        "title": "The Book of Heart-Melting Traditions",
+        "first": 6937,
+        "last": 6951
+      },
+      {
+        "number": 50,
+        "title": "The Book of Repentance",
+        "first": 6952,
+        "last": 7023
+      },
+      {
+        "number": 51,
+        "title": "Characteristics of The Hypocrites And Rulings Concerning Them",
+        "first": 7024,
+        "last": 7044
+      },
+      {
+        "number": 52,
+        "title": "Characteristics of the Day of Judgment, Paradise, and Hell",
+        "first": 7045,
+        "last": 7129
+      },
+      {
+        "number": 53,
+        "title": "The Book of Paradise, its Description, its Bounties and its Inhabitants",
+        "first": 7130,
+        "last": 7234
+      },
+      {
+        "number": 54,
+        "title": "The Book of Tribulations and Portents of the Last Hour",
+        "first": 7235,
+        "last": 7416
+      },
+      {
+        "number": 55,
+        "title": "The Book of Zuhd and Softening of Hearts",
+        "first": 7417,
+        "last": 7522
+      },
+      {
+        "number": 56,
+        "title": "The Book of Commentary on the Qur'an",
+        "first": 7523,
+        "last": 7563
+      }
+    ]
+  },
+  "abudawud": {
+    "slug": "abudawud",
+    "name": "Sunan Abu Dawood",
+    "arabicName": "سنن أبي داود",
+    "totalHadiths": 5274,
+    "totalBooks": 43,
+    "books": [
+      {
+        "number": 1,
+        "title": "Purification (Kitab Al-Taharah)",
+        "first": 1,
+        "last": 390
+      },
+      {
+        "number": 2,
+        "title": "Prayer (Kitab Al-Salat)",
+        "first": 391,
+        "last": 1160
+      },
+      {
+        "number": 3,
+        "title": "The Book Of The Prayer For Rain (Kitab al-Istisqa')",
+        "first": 1161,
+        "last": 1197
+      },
+      {
+        "number": 4,
+        "title": "Prayer (Kitab Al-Salat): Detailed Rules of Law about the Prayer during Journey",
+        "first": 1198,
+        "last": 1249
+      },
+      {
+        "number": 5,
+        "title": "Prayer (Kitab Al-Salat): Voluntary Prayers",
+        "first": 1250,
+        "last": 1370
+      },
+      {
+        "number": 6,
+        "title": "Prayer (Kitab Al-Salat): Detailed Injunctions about Ramadan",
+        "first": 1371,
+        "last": 1400
+      },
+      {
+        "number": 7,
+        "title": "Prayer (Kitab Al-Salat): Prostration while reciting the Qur'an",
+        "first": 1401,
+        "last": 1415
+      },
+      {
+        "number": 8,
+        "title": "Prayer (Kitab Al-Salat): Detailed Injunctions about Witr",
+        "first": 1416,
+        "last": 1555
+      },
+      {
+        "number": 9,
+        "title": "Zakat (Kitab Al-Zakat)",
+        "first": 1556,
+        "last": 1700
+      },
+      {
+        "number": 10,
+        "title": "The Book of Lost and Found Items",
+        "first": 1701,
+        "last": 1720
+      },
+      {
+        "number": 11,
+        "title": "The Rites of Hajj (Kitab Al-Manasik Wa'l-Hajj)",
+        "first": 1721,
+        "last": 2045
+      },
+      {
+        "number": 12,
+        "title": "Marriage (Kitab Al-Nikah)",
+        "first": 2046,
+        "last": 2174
+      },
+      {
+        "number": 13,
+        "title": "Divorce (Kitab Al-Talaq)",
+        "first": 2175,
+        "last": 2312
+      },
+      {
+        "number": 14,
+        "title": "Fasting (Kitab Al-Siyam)",
+        "first": 2313,
+        "last": 2476
+      },
+      {
+        "number": 15,
+        "title": "Jihad (Kitab Al-Jihad)",
+        "first": 2477,
+        "last": 2787
+      },
+      {
+        "number": 16,
+        "title": "Sacrifice (Kitab Al-Dahaya)",
+        "first": 2788,
+        "last": 2843
+      },
+      {
+        "number": 17,
+        "title": "Game (Kitab Al-Said)",
+        "first": 2844,
+        "last": 2861
+      },
+      {
+        "number": 18,
+        "title": "Wills (Kitab Al-Wasaya)",
+        "first": 2862,
+        "last": 2884
+      },
+      {
+        "number": 19,
+        "title": "Shares of Inheritance (Kitab Al-Fara'id)",
+        "first": 2885,
+        "last": 2927
+      },
+      {
+        "number": 20,
+        "title": "Tribute, Spoils, and Rulership (Kitab Al-Kharaj, Wal-Fai' Wal-Imarah)",
+        "first": 2928,
+        "last": 3088
+      },
+      {
+        "number": 21,
+        "title": "Funerals (Kitab Al-Jana'iz)",
+        "first": 3089,
+        "last": 3241
+      },
+      {
+        "number": 22,
+        "title": "Oaths and Vows (Kitab Al-Aiman Wa Al-Nudhur)",
+        "first": 3242,
+        "last": 3325
+      },
+      {
+        "number": 23,
+        "title": "Commercial Transactions (Kitab Al-Buyu)",
+        "first": 3326,
+        "last": 3415
+      },
+      {
+        "number": 24,
+        "title": "Wages (Kitab Al-Ijarah)",
+        "first": 3416,
+        "last": 3570
+      },
+      {
+        "number": 25,
+        "title": "The Office of the Judge (Kitab Al-Aqdiyah)",
+        "first": 3571,
+        "last": 3640
+      },
+      {
+        "number": 26,
+        "title": "Knowledge (Kitab Al-Ilm)",
+        "first": 3641,
+        "last": 3668
+      },
+      {
+        "number": 27,
+        "title": "Drinks (Kitab Al-Ashribah)",
+        "first": 3669,
+        "last": 3735
+      },
+      {
+        "number": 28,
+        "title": "Foods (Kitab Al-At'imah)",
+        "first": 3736,
+        "last": 3854
+      },
+      {
+        "number": 29,
+        "title": "Medicine (Kitab Al-Tibb)",
+        "first": 3855,
+        "last": 3903
+      },
+      {
+        "number": 30,
+        "title": "Divination and Omens (Kitab Al-Kahanah Wa Al-Tatayyur)",
+        "first": 3904,
+        "last": 3925
+      },
+      {
+        "number": 31,
+        "title": "The Book of Manumission of Slaves",
+        "first": 3926,
+        "last": 3968
+      },
+      {
+        "number": 32,
+        "title": "Dialects and Readings of the Qur'an (Kitab Al-Huruf Wa Al-Qira'at)",
+        "first": 3969,
+        "last": 4008
+      },
+      {
+        "number": 33,
+        "title": "Hot Baths (Kitab Al-Hammam)",
+        "first": 4009,
+        "last": 4019
+      },
+      {
+        "number": 34,
+        "title": "Clothing (Kitab Al-Libas)",
+        "first": 4020,
+        "last": 4158
+      },
+      {
+        "number": 35,
+        "title": "Combing the Hair (Kitab Al-Tarajjul)",
+        "first": 4159,
+        "last": 4213
+      },
+      {
+        "number": 36,
+        "title": "Signet-Rings (Kitab Al-Khatam)",
+        "first": 4214,
+        "last": 4239
+      },
+      {
+        "number": 37,
+        "title": "Trials and Fierce Battles (Kitab Al-Fitan Wa Al-Malahim)",
+        "first": 4240,
+        "last": 4278
+      },
+      {
+        "number": 38,
+        "title": "The Promised Deliverer (Kitab Al-Mahdi)",
+        "first": 4279,
+        "last": 4290
+      },
+      {
+        "number": 39,
+        "title": "Battles (Kitab Al-Malahim)",
+        "first": 4291,
+        "last": 4350
+      },
+      {
+        "number": 40,
+        "title": "Prescribed Punishments (Kitab Al-Hudud)",
+        "first": 4351,
+        "last": 4493
+      },
+      {
+        "number": 41,
+        "title": "Types of Blood-Wit (Kitab Al-Diyat)",
+        "first": 4494,
+        "last": 4595
+      },
+      {
+        "number": 42,
+        "title": "Model Behavior of the Prophet (Kitab Al-Sunnah)",
+        "first": 4596,
+        "last": 4772
+      },
+      {
+        "number": 43,
+        "title": "General Behavior (Kitab Al-Adab)",
+        "first": 4773,
+        "last": 5274
+      }
+    ]
+  },
+  "tirmidhi": {
+    "slug": "tirmidhi",
+    "name": "Jami’ at-Tirmidhi",
+    "arabicName": "جامع الترمذي",
+    "totalHadiths": 3956,
+    "totalBooks": 49,
+    "books": [
+      {
+        "number": 1,
+        "title": "The Book on Purification",
+        "first": 1,
+        "last": 148
+      },
+      {
+        "number": 2,
+        "title": "The Book on Salat (Prayer)",
+        "first": 149,
+        "last": 451
+      },
+      {
+        "number": 3,
+        "title": "The Book on Al-Witr",
+        "first": 452,
+        "last": 487
+      },
+      {
+        "number": 4,
+        "title": "The Book on the Day of Friday",
+        "first": 488,
+        "last": 529
+      },
+      {
+        "number": 5,
+        "title": "The Book on the Two Eids",
+        "first": 530,
+        "last": 543
+      },
+      {
+        "number": 6,
+        "title": "The Book on Traveling",
+        "first": 544,
+        "last": 616
+      },
+      {
+        "number": 7,
+        "title": "The Book on Zakat",
+        "first": 617,
+        "last": 681
+      },
+      {
+        "number": 8,
+        "title": "The Book on Fasting",
+        "first": 682,
+        "last": 808
+      },
+      {
+        "number": 9,
+        "title": "The Book on Hajj",
+        "first": 809,
+        "last": 964
+      },
+      {
+        "number": 10,
+        "title": "The Book on Jana''iz (Funerals)",
+        "first": 965,
+        "last": 1079
+      },
+      {
+        "number": 11,
+        "title": "The Book on Marriage",
+        "first": 1080,
+        "last": 1145
+      },
+      {
+        "number": 12,
+        "title": "The Book on Suckling",
+        "first": 1146,
+        "last": 1174
+      },
+      {
+        "number": 13,
+        "title": "The Book on Divorce and Li'an",
+        "first": 1175,
+        "last": 1204
+      },
+      {
+        "number": 14,
+        "title": "The Book on Business",
+        "first": 1205,
+        "last": 1321
+      },
+      {
+        "number": 15,
+        "title": "The Chapters On Judgements From The Messenger of Allah",
+        "first": 1322,
+        "last": 1385
+      },
+      {
+        "number": 16,
+        "title": "The Book on Blood Money",
+        "first": 1386,
+        "last": 1422
+      },
+      {
+        "number": 17,
+        "title": "The Book on Legal Punishments (Al-Hudud)",
+        "first": 1423,
+        "last": 1463
+      },
+      {
+        "number": 18,
+        "title": "The Book on Hunting",
+        "first": 1464,
+        "last": 1492
+      },
+      {
+        "number": 19,
+        "title": "The Book on Sacrifices",
+        "first": 1493,
+        "last": 1523
+      },
+      {
+        "number": 20,
+        "title": "The Book on Vows and Oaths",
+        "first": 1524,
+        "last": 1547
+      },
+      {
+        "number": 21,
+        "title": "The Book on Military Expeditions",
+        "first": 1548,
+        "last": 1618
+      },
+      {
+        "number": 22,
+        "title": "The Book on Virtues of Jihad",
+        "first": 1619,
+        "last": 1669
+      },
+      {
+        "number": 23,
+        "title": "The Book on Jihad",
+        "first": 1670,
+        "last": 1719
+      },
+      {
+        "number": 24,
+        "title": "The Book on Clothing",
+        "first": 1720,
+        "last": 1787
+      },
+      {
+        "number": 25,
+        "title": "The Book on Food",
+        "first": 1788,
+        "last": 1860
+      },
+      {
+        "number": 26,
+        "title": "The Book on Drinks",
+        "first": 1861,
+        "last": 1896
+      },
+      {
+        "number": 27,
+        "title": "Chapters on Righteousness And Maintaining Good Relations With Relatives",
+        "first": 1897,
+        "last": 2035
+      },
+      {
+        "number": 28,
+        "title": "Chapters on Medicine",
+        "first": 2036,
+        "last": 2089
+      },
+      {
+        "number": 29,
+        "title": "Chapters On Inheritance",
+        "first": 2090,
+        "last": 2115
+      },
+      {
+        "number": 30,
+        "title": "Chapters On Wasaya (Wills and Testament)",
+        "first": 2116,
+        "last": 2124
+      },
+      {
+        "number": 31,
+        "title": "Chapters On Wala' And Gifts",
+        "first": 2125,
+        "last": 2132
+      },
+      {
+        "number": 32,
+        "title": "Chapters On Al-Qadar",
+        "first": 2133,
+        "last": 2298
+      },
+      {
+        "number": 33,
+        "title": "Chapters On Al-Fitan",
+        "first": 2158,
+        "last": 2269
+      },
+      {
+        "number": 34,
+        "title": "Chapters On Dreams",
+        "first": 2270,
+        "last": 2294
+      },
+      {
+        "number": 35,
+        "title": "Chapters On Witnesses",
+        "first": 2295,
+        "last": 2303
+      },
+      {
+        "number": 36,
+        "title": "Chapters On Zuhd",
+        "first": 2304,
+        "last": 2414
+      },
+      {
+        "number": 37,
+        "title": "Chapters on the description of the Day of Judgement, Ar-Riqaq, and Al-Wara'",
+        "first": 2415,
+        "last": 2522
+      },
+      {
+        "number": 38,
+        "title": "Chapters on the description of Paradise",
+        "first": 2523,
+        "last": 2735
+      },
+      {
+        "number": 39,
+        "title": "The Book on the Description of Hellfire",
+        "first": 2573,
+        "last": 2795
+      },
+      {
+        "number": 40,
+        "title": "The Book on Faith",
+        "first": 2606,
+        "last": 2644
+      },
+      {
+        "number": 41,
+        "title": "Chapters on Knowledge",
+        "first": 2645,
+        "last": 2687
+      },
+      {
+        "number": 42,
+        "title": "Chapters on Seeking Permission",
+        "first": 2688,
+        "last": 2734
+      },
+      {
+        "number": 43,
+        "title": "Chapters on Manners",
+        "first": 2736,
+        "last": 2858
+      },
+      {
+        "number": 44,
+        "title": "Chapters on Parables",
+        "first": 2859,
+        "last": 2874
+      },
+      {
+        "number": 45,
+        "title": "Chapters on The Virtues of the Qur'an",
+        "first": 2875,
+        "last": 2926
+      },
+      {
+        "number": 46,
+        "title": "Chapters on Recitation",
+        "first": 2927,
+        "last": 2949
+      },
+      {
+        "number": 47,
+        "title": "Chapters on Tafsir",
+        "first": 2950,
+        "last": 3723
+      },
+      {
+        "number": 48,
+        "title": "Chapters on Supplication",
+        "first": 3370,
+        "last": 3604.1
+      },
+      {
+        "number": 49,
+        "title": "Chapters on Virtues",
+        "first": 3605,
+        "last": 3956
+      }
+    ]
+  }
+}

@@ -15,6 +15,7 @@ import {
   DiscoverCategory
 } from '../../data/discoverTopicsData';
 import { playAiVoice, stopCurrentAiVoice } from '../../utils/aiVoice';
+import PlayExplainBar from '../../components/PlayExplainBar';
 
 // Map icon string names to Lucide icon components or emojis with matching colors
 const getTopicIcon = (iconName: string, categoryId: string) => {
@@ -360,47 +361,26 @@ export default function DiscoverIslam() {
                               {topic.title}
                             </h3>
 
-                            {/* Actions (Listen, Bookmark, Quiz) */}
-                            <div className="flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={(e) => handleToggleSpeech(topic, e)}
-                                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer ${
-                                  isSpeaking
-                                    ? 'bg-rose-500 text-white animate-pulse'
-                                    : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200'
-                                }`}
-                                title="Listen to narration"
-                              >
-                                <Volume2 size={13} />
-                                <span>{isSpeaking ? 'STOP' : 'LISTEN'}</span>
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setActiveQuizTopic(topic);
-                                  setSelectedQuizOption(null);
-                                  setQuizSubmitted(false);
-                                }}
-                                className="px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 transition-all flex items-center gap-1 cursor-pointer"
-                                title="Quick Quiz"
-                              >
-                                <Sparkles size={13} className="text-amber-500" />
-                                <span>QUIZ</span>
-                              </button>
+                            {/* UNIFIED ACTION BAR: [▶ Play] and [✨ Explain] */}
+                            <div className="flex items-center gap-2">
+                              <PlayExplainBar
+                                isPlaying={isSpeaking}
+                                onPlay={() => handleToggleSpeech(topic)}
+                                isExplaining={isExpanded}
+                                onExplain={() => setExpandedTopicId(isExpanded ? null : topic.id)}
+                              />
 
                               <button
                                 type="button"
                                 onClick={(e) => toggleBookmark(topic.id, e)}
-                                className={`p-1 rounded-lg border text-xs font-bold transition-all cursor-pointer ${
+                                className={`p-1.5 rounded-full border text-xs font-bold transition-all cursor-pointer ${
                                   isSaved
                                     ? 'bg-rose-50 text-rose-600 border-rose-200'
-                                    : 'text-slate-400 hover:text-slate-600 border-slate-200'
+                                    : 'text-slate-400 hover:text-slate-600 border-slate-200 hover:bg-slate-50'
                                 }`}
-                                title="Save to favorites"
+                                title={isSaved ? "Saved" : "Save to favorites"}
                               >
-                                <Bookmark size={14} className={isSaved ? 'fill-rose-500' : ''} />
+                                <Bookmark size={13} className={isSaved ? 'fill-rose-500' : ''} />
                               </button>
                             </div>
                           </div>

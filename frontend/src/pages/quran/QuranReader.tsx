@@ -302,7 +302,7 @@ const QuranReader = () => {
     const [downloadProgress, setDownloadProgress] = useState(0);
     const [isDownloaded, setIsDownloaded] = useState(false);
 
-    const { addPoints, unlockAchievement } = useGamification();
+    const { addPoints, unlockAchievement, surahBookmarks, toggleSurahBookmark } = useGamification();
 
     // Save bookmarks to localStorage
     useEffect(() => {
@@ -1417,9 +1417,24 @@ const QuranReader = () => {
                                 </button>
 
                                 <div className="text-center flex-1 min-w-0 px-2">
-                                    <h1 className="text-xl sm:text-2xl font-black text-slate-800 drop-shadow-sm truncate">
-                                        {surahInfo ? `${surahInfo.englishName}` : `Surah ${sura}`}
-                                    </h1>
+                                    <div className="inline-flex items-center justify-center gap-2 max-w-full">
+                                        <h1 className="text-xl sm:text-2xl font-black text-slate-800 drop-shadow-sm truncate">
+                                            {surahInfo ? `${surahInfo.englishName}` : `Surah ${sura}`}
+                                        </h1>
+                                        <button
+                                            type="button"
+                                            onClick={() => toggleSurahBookmark(sura)}
+                                            className={`p-1.5 rounded-xl border-2 transition-all active:scale-95 shrink-0 cursor-pointer ${
+                                                surahBookmarks.includes(sura)
+                                                    ? 'bg-rose-500 border-rose-600 text-white shadow-sm'
+                                                    : 'bg-white border-sky-200 text-sky-600 hover:bg-rose-50 hover:border-rose-300 hover:text-rose-500'
+                                            }`}
+                                            title={surahBookmarks.includes(sura) ? 'Remove Surah Bookmark' : 'Bookmark this Surah'}
+                                            aria-label={surahBookmarks.includes(sura) ? 'Remove Surah Bookmark' : 'Bookmark this Surah'}
+                                        >
+                                            <Bookmark size={16} className={surahBookmarks.includes(sura) ? 'fill-white' : ''} />
+                                        </button>
+                                    </div>
                                     {surahInfo && (
                                         <p className="text-base sm:text-lg text-sky-500 font-black mt-0.5" style={{ fontFamily: 'Traditional Arabic, serif' }}>
                                             {surahInfo.name}
@@ -1481,7 +1496,7 @@ const QuranReader = () => {
                                 }`}
                                 title="Select mode: Arabic Quran Recitation only"
                             >
-                                <Play size={14} className={audioMode === 'arabic_only' ? 'fill-white' : 'fill-sky-700'} />
+                                <Volume2 size={14} />
                                 <span>Quran Only</span>
                             </button>
 
@@ -1499,7 +1514,7 @@ const QuranReader = () => {
                                 }`}
                                 title="Select mode: Urdu Translation only"
                             >
-                                <Radio size={14} />
+                                <Volume2 size={14} />
                                 <span>Urdu Only</span>
                             </button>
 
@@ -1535,7 +1550,7 @@ const QuranReader = () => {
                                 }`}
                                 title="Select mode: Arabic Recitation + Urdu Translation + English Translation"
                             >
-                                <Sparkles size={14} />
+                                <Volume2 size={14} />
                                 <span>Arabic + Urdu + Eng</span>
                             </button>
                         </div>
@@ -1621,11 +1636,49 @@ const QuranReader = () => {
                                             </div>
 
                                             <div className="flex items-center gap-2 flex-wrap">
+                                                {/* Inline Recitation Playback Controls when this verse is active */}
+                                                {isPlayingThisAyah && (
+                                                    <div className="inline-flex items-center gap-1 bg-sky-50 border-2 border-sky-200 rounded-2xl px-2 py-1 shadow-xs">
+                                                        <button
+                                                            type="button"
+                                                            onClick={playPrevAyah}
+                                                            disabled={aya.number <= 1}
+                                                            className="p-1 rounded-xl text-sky-800 hover:bg-sky-200/70 disabled:opacity-30 cursor-pointer"
+                                                            title="Previous Ayah"
+                                                            aria-label="Previous Ayah"
+                                                        >
+                                                            <SkipBack size={14} />
+                                                        </button>
+                                                        <span className="text-[10px] font-black uppercase tracking-wide px-1.5 text-sky-700">
+                                                            {currentTrackType === 'urdu' ? 'Urdu' : currentTrackType === 'english' ? 'English' : 'Arabic'}
+                                                        </span>
+                                                        <button
+                                                            type="button"
+                                                            onClick={stopAudio}
+                                                            className="p-1 rounded-xl text-rose-600 hover:bg-rose-100 cursor-pointer"
+                                                            title="Stop Recitation"
+                                                            aria-label="Stop Recitation"
+                                                        >
+                                                            <StopCircle size={14} />
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={playNextAyah}
+                                                            disabled={aya.number >= ayas.length}
+                                                            className="p-1 rounded-xl text-sky-800 hover:bg-sky-200/70 disabled:opacity-30 cursor-pointer"
+                                                            title="Next Ayah"
+                                                            aria-label="Next Ayah"
+                                                        >
+                                                            <SkipForward size={14} />
+                                                        </button>
+                                                    </div>
+                                                )}
+
                                                 {/* Play Button */}
                                                 <button
                                                     type="button"
                                                     onClick={() => playAudioSequence(aya)}
-                                                    className={`px-3.5 py-1.5 rounded-2xl text-xs font-black flex items-center gap-1.5 transition-all shadow-xs border ${
+                                                    className={`px-3.5 py-1.5 rounded-2xl text-xs font-black flex items-center gap-1.5 transition-all shadow-xs border cursor-pointer ${
                                                         isPlayingThisAyah
                                                             ? 'bg-sky-500 text-white border-sky-600 shadow-sm'
                                                             : 'bg-sky-50 text-sky-800 border-sky-200 hover:bg-sky-100'
@@ -1640,7 +1693,7 @@ const QuranReader = () => {
                                                 <button
                                                     type="button"
                                                     onClick={() => fetchTafseer(aya)}
-                                                    className={`px-3.5 py-1.5 rounded-2xl text-xs font-black flex items-center gap-1.5 transition-all shadow-xs border ${
+                                                    className={`px-3.5 py-1.5 rounded-2xl text-xs font-black flex items-center gap-1.5 transition-all shadow-xs border cursor-pointer ${
                                                         tafseerOpen === aya.number
                                                             ? 'bg-amber-500 text-white border-amber-600'
                                                             : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
@@ -1654,7 +1707,7 @@ const QuranReader = () => {
                                                 <button
                                                     type="button"
                                                     onClick={() => toggleBookmark(aya.number)}
-                                                    className={`p-2 rounded-2xl transition-all border ${
+                                                    className={`p-2 rounded-2xl transition-all border cursor-pointer ${
                                                         isBookmarked
                                                             ? 'bg-amber-400 text-white border-amber-500 shadow-xs'
                                                             : 'bg-white text-slate-400 border-slate-200 hover:text-amber-500 hover:border-amber-300'

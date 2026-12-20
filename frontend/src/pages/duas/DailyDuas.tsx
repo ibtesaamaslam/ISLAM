@@ -8,6 +8,7 @@ import {
 import { useGamification } from '../../contexts/GamificationContext';
 import { dailyDuas, duaCategories, DailyDua } from '../../data/dailyDuasData';
 import { playAiVoice, stopCurrentAiVoice, VoicePlaybackController } from '../../utils/aiVoice';
+import PlayExplainBar from '../../components/PlayExplainBar';
 
 export default function DailyDuas() {
     const { addPoints, unlockAchievement } = useGamification();
@@ -32,8 +33,10 @@ export default function DailyDuas() {
     });
     const [duaCounters, setDuaCounters] = useState<Record<string, number>>({});
     const [copiedId, setCopiedId] = useState<string | null>(null);
-    const [speakingTrack, setSpeakingTrack] = useState<{ id: string; type: 'arabic' | 'urdu' | 'english' } | null>(null);
+    const [speakingTrack, setSpeakingTrack] = useState<{ id: string; type: string } | null>(null);
+    const [openExplainId, setOpenExplainId] = useState<string | null>(null);
     const activeVoiceRef = useRef<VoicePlaybackController | null>(null);
+    const activeDuaIdRef = useRef<string | null>(null);
     const synthRef = useRef<SpeechSynthesisUtterance | null>(null);
 
     // Save favorites to localStorage
@@ -63,6 +66,7 @@ export default function DailyDuas() {
     }, []);
 
     const stopVoice = () => {
+        activeDuaIdRef.current = null;
         if ('speechSynthesis' in window) {
             window.speechSynthesis.cancel();
         }
@@ -74,40 +78,58 @@ export default function DailyDuas() {
         setSpeakingTrack(null);
     };
 
-    // Arabic voice playback using Voice Agent
-    const speakArabic = (dua: DailyDua) => {
-        if (speakingTrack?.id === dua.id && speakingTrack.type === 'arabic') {
+    // Unified Play: Recites Arabic Dua first, then speaks Urdu translation, then English translation
+    const togglePlayDua = async (dua: DailyDua) => {
+        if (activeDuaIdRef.current === dua.id) {
             stopVoice();
             return;
         }
 
         stopVoice();
-        setSpeakingTrack({ id: dua.id, type: 'arabic' });
+        activeDuaIdRef.current = dua.id;
+        setSpeakingTrack({ id: dua.id, type: 'full' });
 
-        const ctrl = playAiVoice(dua.arabic, {
-            lang: 'ar-SA',
-            onEnd: () => setSpeakingTrack(null),
-            onError: () => stopVoice()
-        });
-        activeVoiceRef.current = ctrl;
+        try {
+            // 1. Recite Arabic Dua
+            const ctrl1 = playAiVoice(dua.arabic, {
+                lang: 'ar-SA',
+                onError: () => stopVoice()
+            });
+            activeVoiceRef.current = ctrl1;
+            await ctrl1.promise;
+
+            if (activeDuaIdRef.current !== dua.id) return;
+
+            // 2. Speak Urdu translation naturally
+            const ctrl2 = playAiVoice(`اردو ترجمہ: ${dua.urduTranslation}`, {
+                lang: 'ur-PK',
+                onError: () => stopVoice()
+            });
+            activeVoiceRef.current = ctrl2;
+            await ctrl2.promise;
+
+            if (activeDuaIdRef.current !== dua.id) return;
+
+            // 3. Speak English translation
+            const ctrl3 = playAiVoice(`English translation: ${dua.englishTranslation}`, {
+                lang: 'en-US',
+                onError: () => stopVoice()
+            });
+            activeVoiceRef.current = ctrl3;
+            await ctrl3.promise;
+        } catch {
+            stopVoice();
+        } finally {
+            if (activeDuaIdRef.current === dua.id) {
+                activeDuaIdRef.current = null;
+                setSpeakingTrack(null);
+                activeVoiceRef.current = null;
+            }
+        }
     };
 
-    // Urdu voice playback using Voice Agent
-    const speakUrdu = (dua: DailyDua) => {
-        if (speakingTrack?.id === dua.id && speakingTrack.type === 'urdu') {
-            stopVoice();
-            return;
-        }
-
-        stopVoice();
-        setSpeakingTrack({ id: dua.id, type: 'urdu' });
-
-        const ctrl = playAiVoice(dua.urduTranslation, {
-            lang: 'ur-PK',
-            onEnd: () => setSpeakingTrack(null),
-            onError: () => stopVoice()
-        });
-        activeVoiceRef.current = ctrl;
+    const toggleExplain = (id: string) => {
+        setOpenExplainId(prev => (prev === id ? null : id));
     };
 
     // English voice playback
@@ -407,7 +429,7 @@ export default function DailyDuas() {
                                         </div>
 
                                         {/* Dua Titles */}
-                                        <div className="text-center mb-5">
+                                        <div className="text-center mb-3">
                                             <h3 className="text-xl sm:text-2xl font-black text-slate-900 leading-snug">
                                                 {dua.titleEnglish}
                                             </h3>
@@ -416,125 +438,124 @@ export default function DailyDuas() {
                                             </p>
                                         </div>
 
-                                        {/* 1. ARABIC TEXT (with Arabic Voice button) */}
-                                        <div className="bg-amber-50/70 rounded-2xl p-5 sm:p-7 text-center mb-4 border-2 border-amber-200/80 relative">
-                                            <p 
-                                                className="text-2xl sm:text-3xl md:text-4xl font-black text-slate-900 leading-[2.1] sm:leading-[2.3] mb-3"
-                                                style={{ fontFamily: 'Amiri, Traditional Arabic, serif' }}
-                                                dir="rtl"
-                                            >
-                                                {dua.arabic}
-                                            </p>
-
-                                            <div className="p-3 bg-white/70 rounded-xl border border-amber-200/60 mb-3 text-left">
-                                                <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-1">
-                                                    Transliteration / Pronunciation
-                                                </span>
-                                                <p className="text-xs sm:text-sm font-semibold text-slate-700 italic" dir="ltr">
-                                                    "{dua.transliteration}"
-                                                </p>
-                                            </div>
-
-                                            {/* Arabic Audio Playback Button */}
-                                            <div className="flex justify-center">
-                                                <button
-                                                    type="button"
-                                                    onClick={() => speakArabic(dua)}
-                                                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
-                                                        speakingTrack?.id === dua.id && speakingTrack.type === 'arabic'
-                                                            ? 'bg-rose-500 text-white animate-pulse'
-                                                            : 'bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border border-emerald-300'
-                                                    }`}
-                                                >
-                                                    <Volume2 size={14} />
-                                                    <span>
-                                                        {speakingTrack?.id === dua.id && speakingTrack.type === 'arabic'
-                                                            ? 'Stop Arabic Voice'
-                                                            : 'Speak Arabic (عربی سنیں)'}
-                                                    </span>
-                                                </button>
-                                            </div>
+                                        {/* UNIFIED ACTION BAR: [▶ Play] and [✨ Explain] */}
+                                        <div className="flex justify-center items-center gap-2 mb-4">
+                                            <PlayExplainBar
+                                                isPlaying={speakingTrack?.id === dua.id}
+                                                onPlay={() => togglePlayDua(dua)}
+                                                isExplaining={openExplainId === dua.id}
+                                                onExplain={() => toggleExplain(dua.id)}
+                                            />
                                         </div>
 
-                                        {/* MEANING & TRANSLATION SECTION */}
-                                        <div className="space-y-3 mb-5">
-                                            {/* 2. URDU TRANSLATION (IN THE MIDDLE between Arabic and English, matching user screenshot) */}
-                                            {(meaningView === 'both' || meaningView === 'urdu') && (
-                                                <div className="p-4 sm:p-5 bg-white rounded-2xl border-2 border-indigo-100 shadow-2xs relative" dir="rtl">
-                                                    <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
-                                                        <span className="bg-indigo-100 text-indigo-900 text-xs font-black px-2.5 py-0.5 rounded-md">
-                                                            اردو ترجمہ
-                                                        </span>
-
+                                        {/* EXPANDABLE EXPLAIN SECTION */}
+                                        <AnimatePresence>
+                                            {openExplainId === dua.id && (
+                                                <motion.div
+                                                    initial={{ opacity: 0, height: 0 }}
+                                                    animate={{ opacity: 1, height: 'auto' }}
+                                                    exit={{ opacity: 0, height: 0 }}
+                                                    className="mb-4 p-5 rounded-2xl bg-gradient-to-br from-amber-50 via-white to-amber-50/70 border-2 border-amber-300 shadow-xs text-left overflow-hidden"
+                                                >
+                                                    <div className="flex items-center justify-between mb-3 border-b border-amber-200 pb-2">
+                                                        <div className="flex items-center gap-2">
+                                                            <Sparkles className="text-amber-500 fill-amber-500" size={18} />
+                                                            <h4 className="font-black text-amber-950 text-sm sm:text-base">
+                                                                Dua Wisdom &amp; Explanation (دعا کی حکمت و فضیلت)
+                                                            </h4>
+                                                        </div>
                                                         <button
                                                             type="button"
-                                                            onClick={() => speakUrdu(dua)}
-                                                            className={`inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-black transition-all cursor-pointer ${
-                                                                speakingTrack?.id === dua.id && speakingTrack.type === 'urdu'
-                                                                    ? 'bg-rose-500 text-white animate-pulse'
-                                                                    : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200'
-                                                            }`}
-                                                            dir="ltr"
+                                                            onClick={() => setOpenExplainId(null)}
+                                                            className="text-xs font-bold text-amber-800 hover:text-amber-950 bg-amber-100 hover:bg-amber-200 px-2.5 py-1 rounded-lg cursor-pointer transition-colors"
                                                         >
-                                                            <Volume2 size={13} />
-                                                            <span>
-                                                                {speakingTrack?.id === dua.id && speakingTrack.type === 'urdu'
-                                                                    ? 'روکیں (Stop)'
-                                                                    : 'Speak Urdu Trans (سنیں)'}
-                                                            </span>
+                                                            ✕ Close
                                                         </button>
                                                     </div>
+                                                    
+                                                    <div className="space-y-3 text-xs sm:text-sm">
+                                                        <div>
+                                                            <span className="font-black text-amber-900 block mb-1">🌟 Sunnah Context &amp; Purpose:</span>
+                                                            <p className="text-slate-700 font-medium leading-relaxed">
+                                                                {dua.englishVirtue || `This blessed supplication was taught by Prophet Muhammad ﷺ for protection, divine blessing, and remembrance of Allah in daily moments.`}
+                                                            </p>
+                                                        </div>
 
+                                                        {dua.urduVirtue && (
+                                                            <div dir="rtl" className="bg-white/80 p-3.5 rounded-xl border border-amber-200 text-right">
+                                                                <span className="font-bold text-amber-900 block mb-1" style={{ fontFamily: 'Noto Nastaliq Urdu, serif' }}>
+                                                                    ✨ فضیلت اور آسان تشریح:
+                                                                </span>
+                                                                <p className="text-slate-800 leading-[2.1] font-medium" style={{ fontFamily: 'Noto Nastaliq Urdu, serif' }}>
+                                                                    {dua.urduVirtue}
+                                                                </p>
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                </motion.div>
+                                            )}
+                                        </AnimatePresence>
+
+                                        {/* UNIFIED ALL-IN-ONE SACRED BOX: ARABIC, TRANSLITERATION, URDU & ENGLISH */}
+                                        <div className="bg-gradient-to-br from-amber-50/80 via-white to-sky-50/50 rounded-2xl p-5 sm:p-7 border-2 border-amber-200/90 shadow-sm mb-5 space-y-5">
+                                            
+                                            {/* 1. Arabic Text */}
+                                            <div className="text-center pt-1">
+                                                <p 
+                                                    className="text-2xl sm:text-3xl md:text-4xl font-black text-slate-900 leading-[2.1] sm:leading-[2.4] mb-3"
+                                                    style={{ fontFamily: 'Amiri, Traditional Arabic, serif' }}
+                                                    dir="rtl"
+                                                >
+                                                    {dua.arabic}
+                                                </p>
+
+                                                {/* Transliteration */}
+                                                <div className="p-3 bg-white/80 rounded-xl border border-amber-200/60 text-left">
+                                                    <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-1">
+                                                        Transliteration / Pronunciation
+                                                    </span>
+                                                    <p className="text-xs sm:text-sm font-semibold text-slate-700 italic" dir="ltr">
+                                                        "{dua.transliteration}"
+                                                    </p>
+                                                </div>
+                                            </div>
+
+                                            {/* 2. Urdu Translation */}
+                                            {(meaningView === 'both' || meaningView === 'urdu') && (
+                                                <div className="pt-4 border-t border-indigo-100 bg-indigo-50/50 -mx-5 sm:-mx-7 px-5 sm:px-7 py-3.5" dir="rtl">
+                                                    <span className="bg-indigo-100 text-indigo-900 text-xs font-black px-2.5 py-0.5 rounded-md inline-block mb-2">
+                                                        اردو ترجمہ
+                                                    </span>
                                                     <p 
-                                                        className="text-lg sm:text-xl md:text-2xl font-bold text-slate-800 leading-[2.1] text-right"
+                                                        className="text-lg sm:text-xl md:text-2xl font-bold text-slate-800 leading-[2.2] text-right"
                                                         style={{ fontFamily: 'Noto Nastaliq Urdu, serif' }}
                                                     >
                                                         {dua.urduTranslation}
                                                     </p>
-
                                                     {dua.urduVirtue && (
-                                                        <p className="text-xs font-semibold text-slate-500 mt-2 pt-2 border-t border-slate-100 text-right leading-relaxed" style={{ fontFamily: 'Noto Nastaliq Urdu, serif' }}>
+                                                        <p className="text-xs font-semibold text-slate-500 mt-2 pt-2 border-t border-indigo-100/60 text-right leading-relaxed" style={{ fontFamily: 'Noto Nastaliq Urdu, serif' }}>
                                                             فضیلت: {dua.urduVirtue}
                                                         </p>
                                                     )}
                                                 </div>
                                             )}
 
-                                            {/* 3. ENGLISH TRANSLATION */}
+                                            {/* 3. English Translation */}
                                             {(meaningView === 'both' || meaningView === 'english') && (
-                                                <div className="p-4 sm:p-5 bg-slate-50 rounded-2xl border-2 border-slate-200 text-left relative" dir="ltr">
-                                                    <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
-                                                        <span className="bg-amber-100 text-amber-900 text-xs font-black px-2.5 py-0.5 rounded-md uppercase tracking-wider">
-                                                            English Translation
-                                                        </span>
-
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => speakEnglish(dua)}
-                                                            className={`inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-black transition-all cursor-pointer ${
-                                                                speakingTrack?.id === dua.id && speakingTrack.type === 'english'
-                                                                    ? 'bg-rose-500 text-white animate-pulse'
-                                                                    : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200'
-                                                            }`}
-                                                        >
-                                                            <Volume2 size={13} />
-                                                            <span>
-                                                                {speakingTrack?.id === dua.id && speakingTrack.type === 'english'
-                                                                    ? 'Stop Voice'
-                                                                    : 'Speak English Trans'}
-                                                            </span>
-                                                        </button>
-                                                    </div>
-
+                                                <div className="pt-3 border-t border-slate-100 text-left" dir="ltr">
+                                                    <span className="bg-amber-100 text-amber-900 text-xs font-black px-2.5 py-0.5 rounded-md uppercase tracking-wider inline-block mb-2">
+                                                        English Translation
+                                                    </span>
                                                     <p className="text-sm sm:text-base font-bold text-slate-800 leading-relaxed">
                                                         "{dua.englishTranslation}"
                                                     </p>
-
-                                                    <div className="mt-2.5 pt-2 border-t border-slate-200">
-                                                        <p className="text-xs font-semibold text-slate-600 leading-relaxed">
-                                                            ✨ <span className="font-bold text-slate-900">Virtue & Authentic Benefit:</span> {dua.englishVirtue}
-                                                        </p>
-                                                    </div>
+                                                    {dua.englishVirtue && (
+                                                        <div className="mt-2.5 pt-2 border-t border-slate-100">
+                                                            <p className="text-xs font-semibold text-slate-600 leading-relaxed">
+                                                                ✨ <span className="font-bold text-slate-900">Virtue & Authentic Benefit:</span> {dua.englishVirtue}
+                                                            </p>
+                                                        </div>
+                                                    )}
                                                 </div>
                                             )}
                                         </div>
