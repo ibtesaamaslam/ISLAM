@@ -3,8 +3,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import {
     Search, Bookmark, BookmarkCheck, ArrowLeft, BookOpen,
-    Clock, Check, Share2, RotateCcw, Sparkles, GraduationCap,
-    Smile, ChevronLeft, ChevronRight, Loader2, Star, Hash
+    Clock, Check, CheckCircle2, Share2, RotateCcw, Sparkles, GraduationCap,
+    Smile, ChevronLeft, ChevronRight, Loader2, Star, Hash, Award
 } from 'lucide-react';
 import {
     hadithLibrary,
@@ -26,6 +26,7 @@ import { useGamification } from '../../contexts/GamificationContext';
 import { useAudience } from '../../contexts/AudienceContext';
 import { playAiVoiceSequence, stopCurrentAiVoice, VoicePlaybackController } from '../../utils/aiVoice';
 import PlayExplainBar from '../../components/PlayExplainBar';
+import MasteryQuizModal from '../../components/MasteryQuizModal';
 
 const PAGE_SIZE = 15;
 
@@ -39,7 +40,11 @@ export default function HadithViewer() {
         isHadithBookmarked,
         lastReadHadith,
         setLastReadHadith,
+        passedHadithChapters,
+        markHadithChapterPassed,
+        quizRecords,
     } = useGamification();
+    const [chapterTestOpen, setChapterTestOpen] = useState(false);
     const { setAudience, isKids } = useAudience();
 
     const initialTopic = searchParams.get('topic');
@@ -400,6 +405,7 @@ export default function HadithViewer() {
                         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
                             {HADITH_BOOK_LIST.map(book => {
                                 const isActive = activeBook === book.slug;
+                                const passedCount = passedHadithChapters.filter(k => k.startsWith(`${book.slug}:`)).length;
                                 return (
                                     <button
                                         key={book.slug}
@@ -416,7 +422,7 @@ export default function HadithViewer() {
                                         </p>
                                         <h2 className="text-lg font-black mt-1">{book.name}</h2>
                                         <p className={`text-xs font-bold mt-1 tabular-nums ${isActive ? 'text-emerald-100' : 'text-slate-500'}`}>
-                                            #1 – #{book.totalHadiths.toLocaleString()} · {book.totalBooks} Chapters
+                                            {passedCount}/{book.totalBooks} Chapters Passed · #{book.totalHadiths.toLocaleString()} Hadiths
                                         </p>
                                     </button>
                                 );
@@ -435,11 +441,14 @@ export default function HadithViewer() {
                                         onChange={(e) => { setActiveSection(Number(e.target.value)); setJumpResult(null); }}
                                         className="w-full px-3.5 py-2.5 rounded-2xl border-2 border-slate-200 bg-slate-50 font-bold text-sm text-slate-800 focus:outline-none focus:border-emerald-500"
                                     >
-                                        {bookMeta.books.map(b => (
-                                            <option key={b.number} value={b.number}>
-                                                {b.number}. {b.title} (#{b.first}–#{b.last})
-                                            </option>
-                                        ))}
+                                        {bookMeta.books.map(b => {
+                                            const chPassed = passedHadithChapters.includes(`${activeBook}:${b.number}`);
+                                            return (
+                                                <option key={b.number} value={b.number}>
+                                                    {chPassed ? '✓ ' : ''}{b.number}. {b.title} (#{b.first}–#{b.last})
+                                                </option>
+                                            );
+                                        })}
                                     </select>
                                 </div>
 
@@ -681,6 +690,46 @@ export default function HadithViewer() {
                                         </button>
                                     </div>
                                 )}
+                                {/* End-of-Chapter 50-Question Hard Mastery Test */}
+                                {!jumpResult && currentSectionMeta && (() => {
+                                    const chKey = `${activeBook}:${currentSectionMeta.number}`;
+                                    const chPassed = passedHadithChapters.includes(chKey);
+                                    const chRec = quizRecords[`hadith-ch-test-${chKey}`];
+                                    return (
+                                        <section className={`rounded-[2rem] p-6 border-4 border-white shadow-[0_8px_0_rgba(0,0,0,0.08)] flex flex-wrap items-center justify-between gap-4 mt-4 ${
+                                            chPassed ? 'bg-emerald-50' : 'bg-gradient-to-br from-amber-50 to-orange-50'
+                                        }`}>
+                                            <div className="space-y-1 flex-1 min-w-[230px]">
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    <span className={`inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-[11px] font-black uppercase ${
+                                                        chPassed ? 'bg-emerald-600 text-white' : 'bg-amber-200 text-amber-950'
+                                                    }`}>
+                                                        {chPassed ? <><CheckCircle2 size={13} /> Chapter Completed ✓</> : <><Award size={13} /> 50-Question Chapter Exam</>}
+                                                    </span>
+                                                    {chRec && (
+                                                        <span className="text-xs font-black text-slate-700 tabular-nums">
+                                                            Best: {chRec.bestScore}/{chRec.total}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <h3 className="text-lg sm:text-xl font-black text-slate-900">
+                                                    {bookMeta.name} — Ch. {currentSectionMeta.number}: {currentSectionMeta.title}
+                                                </h3>
+                                                <p className="text-xs font-bold text-slate-600">
+                                                    Pass with at least 70% (35/50) to tick this chapter completed on your {bookMeta.name} progress bar and raise your Islamic IQ.
+                                                </p>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                onClick={() => setChapterTestOpen(true)}
+                                                className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs sm:text-sm shadow-[0_4px_0_#065f46] cursor-pointer shrink-0"
+                                            >
+                                                <Award size={16} />
+                                                <span>{chPassed ? 'Retake 50-Q Exam' : 'Take 50-Q Test'}</span>
+                                            </button>
+                                        </section>
+                                    );
+                                })()}
                             </div>
                         )}
                     </div>
@@ -901,6 +950,33 @@ export default function HadithViewer() {
                     </div>
                 )}
             </div>
+
+            {currentSectionMeta && (
+                <MasteryQuizModal
+                    isOpen={chapterTestOpen}
+                    onClose={() => setChapterTestOpen(false)}
+                    quizTitle={`${bookMeta.name} · Ch. ${currentSectionMeta.number}`}
+                    quizSubtitle={`${currentSectionMeta.title} (#${currentSectionMeta.first}–#${currentSectionMeta.last}) · Pass with 70% (35/50)`}
+                    badgeLabel="50-Question Hard Hadith Chapter Exam"
+                    passPercent={70}
+                    fetchConfig={{
+                        cacheKey: `hadith_${activeBook}_ch_${currentSectionMeta.number}_v1`,
+                        type: 'hadith_chapter',
+                        title: `${bookMeta.name} — Book/Chapter ${currentSectionMeta.number}: ${currentSectionMeta.title}`,
+                        subtitle: `Hadith range #${currentSectionMeta.first} to #${currentSectionMeta.last}`,
+                        contextSnippet: chapterHadiths
+                            .slice(0, 12)
+                            .map(h => `#${h.hadithNumber}: ${(h.english || h.urdu || h.arabic).slice(0, 260)}`)
+                            .join('\n'),
+                        totalCount: 50,
+                    }}
+                    onComplete={(score, total, passed) => {
+                        if (passed) {
+                            markHadithChapterPassed(activeBook, currentSectionMeta.number, score, total);
+                        }
+                    }}
+                />
+            )}
         </div>
     );
 }

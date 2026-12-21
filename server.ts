@@ -17,6 +17,7 @@ import tafseerBatchHandler from './api/tafseer-batch.ts';
 import tafseerHandler from './api/tafseer.ts';
 import ttsHandler from './api/tts.ts';
 import hadithHandler from './api/hadith.ts';
+import masteryQuizHandler from './api/mastery-quiz.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -47,6 +48,7 @@ async function startServer() {
   app.all('/api/tafseer', wrapHandler(tafseerHandler));
   app.all('/api/tts', wrapHandler(ttsHandler));
   app.all('/api/hadith', wrapHandler(hadithHandler));
+  app.all('/api/mastery-quiz', wrapHandler(masteryQuizHandler));
 
   // Vite middleware for development
   if (process.env.NODE_ENV !== 'production') {

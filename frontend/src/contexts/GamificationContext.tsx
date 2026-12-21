@@ -88,6 +88,14 @@ interface GamificationState {
     lastReadDua: SavedDuaRef | null;
     setLastReadDua: (item: Omit<SavedDuaRef, 'timestamp'>) => void;
 
+    // Mastery Test Tick Tracking & Prophets Progress
+    passedSurahTests: number[];
+    markSurahTestPassed: (surahNumber: number, score: number, total: number) => void;
+    passedHadithChapters: string[]; // "bookSlug:sectionNumber"
+    markHadithChapterPassed: (bookSlug: string, sectionNumber: number, score: number, total: number) => void;
+    completedProphets: string[];
+    markProphetCompleted: (prophetId: string) => void;
+
     // Islamic IQ & Learning Modules
     completedLessons: string[];
     markLessonCompleted: (lessonId: string) => void;
@@ -143,11 +151,20 @@ export const GamificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     const [exploredSurahs, setExploredSurahs] = useState<number[]>(() => {
         const saved = safeJsonParse<number[] | null>('app_explored_surahs', null);
         if (saved && Array.isArray(saved)) return saved;
-        const lastRead = safeJsonParse<{ surah?: number } | null>('quran_last_read', null);
-        const initial = [1];
-        if (lastRead?.surah && !initial.includes(lastRead.surah)) initial.push(lastRead.surah);
-        return initial;
+        return [];
     });
+
+    const [passedSurahTests, setPassedSurahTests] = useState<number[]>(() =>
+        safeJsonParse<number[]>('app_passed_surah_tests', [])
+    );
+
+    const [passedHadithChapters, setPassedHadithChapters] = useState<string[]>(() =>
+        safeJsonParse<string[]>('app_passed_hadith_chapters', [])
+    );
+
+    const [completedProphets, setCompletedProphets] = useState<string[]>(() =>
+        safeJsonParse<string[]>('app_completed_prophets', [])
+    );
 
     const [exploredHadiths, setExploredHadiths] = useState<string[]>(() =>
         safeJsonParse<string[]>('app_explored_hadiths', [])
@@ -276,6 +293,18 @@ export const GamificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     useEffect(() => {
         try { localStorage.setItem('app_completed_lessons', JSON.stringify(completedLessons)); } catch {}
     }, [completedLessons]);
+
+    useEffect(() => {
+        try { localStorage.setItem('app_passed_surah_tests', JSON.stringify(passedSurahTests)); } catch {}
+    }, [passedSurahTests]);
+
+    useEffect(() => {
+        try { localStorage.setItem('app_passed_hadith_chapters', JSON.stringify(passedHadithChapters)); } catch {}
+    }, [passedHadithChapters]);
+
+    useEffect(() => {
+        try { localStorage.setItem('app_completed_prophets', JSON.stringify(completedProphets)); } catch {}
+    }, [completedProphets]);
 
     useEffect(() => {
         try { localStorage.setItem('app_quiz_records', JSON.stringify(quizRecords)); } catch {}
@@ -441,6 +470,31 @@ export const GamificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         if (score >= total && total >= 3) unlockAchievement('iq_master');
     }, [addPoints, unlockAchievement]);
 
+    const markSurahTestPassed = useCallback((surahNumber: number, score: number, total: number) => {
+        if (surahNumber >= 1 && surahNumber <= 114) {
+            recordQuizResult(`surah-test-${surahNumber}`, score, total);
+            setPassedSurahTests(prev => (prev.includes(surahNumber) ? prev : [...prev, surahNumber]));
+            setExploredSurahs(prev => (prev.includes(surahNumber) ? prev : [...prev, surahNumber]));
+            unlockAchievement('quran_reader');
+        }
+    }, [recordQuizResult, unlockAchievement]);
+
+    const markHadithChapterPassed = useCallback((bookSlug: string, sectionNumber: number, score: number, total: number) => {
+        const key = `${bookSlug}:${sectionNumber}`;
+        recordQuizResult(`hadith-ch-test-${key}`, score, total);
+        setPassedHadithChapters(prev => (prev.includes(key) ? prev : [...prev, key]));
+        unlockAchievement('hadith_hero');
+    }, [recordQuizResult, unlockAchievement]);
+
+    const markProphetCompleted = useCallback((prophetId: string) => {
+        if (!prophetId) return;
+        setCompletedProphets(prev => {
+            if (prev.includes(prophetId)) return prev;
+            addPoints(30);
+            return [...prev, prophetId];
+        });
+    }, [addPoints]);
+
     const incrementAskTopicCount = useCallback(() => {
         setAskTopicCount(prev => {
             const next = prev + 1;
@@ -452,19 +506,24 @@ export const GamificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     }, [addPoints, unlockAchievement]);
 
     const totalSurahs = 114;
-    const targetHadiths = 24;
-    const surahProgressPercent = Math.min(100, Math.round((exploredSurahs.length / totalSurahs) * 100));
-    const hadithProgressPercent = Math.min(100, Math.round((exploredHadiths.length / targetHadiths) * 100));
+    const targetHadiths = 245; // 97 Bukhari + 56 Muslim + 43 Abu Dawood + 49 Tirmidhi chapters
+    const surahProgressPercent = Math.min(100, Math.round((passedSurahTests.length / totalSurahs) * 100));
+    const hadithProgressPercent = Math.min(100, Math.round((passedHadithChapters.length / targetHadiths) * 100));
     const overallProgressPercent = Math.min(100, Math.round((surahProgressPercent + hadithProgressPercent) / 2));
 
-    // Islamic IQ score: grounded metric combining real completed study actions
-    const totalQuizPoints = Object.values(quizRecords).reduce((sum, r) => sum + r.bestScore * 12, 0);
-    const islamicIQ =
-        exploredSurahs.length * 5 +
-        exploredHadiths.length * 6 +
-        completedLessons.length * 10 +
-        totalQuizPoints +
-        askTopicCount * 4;
+    // Real, non-random Islamic IQ: strictly earned by taking & passing quizzes (starts at 0!)
+    const islamicIQ = Object.values(quizRecords).reduce((sum, r) => {
+        if (r.moduleId === 'grand-islamic-iq-100') {
+            // Hardest 100-question Grand Exam contributes directly up to 100 IQ
+            return sum + r.bestScore;
+        }
+        const ratio = r.bestScore / Math.max(1, r.total);
+        if (r.moduleId.startsWith('surah-test-') || r.moduleId.startsWith('hadith-ch-test-')) {
+            // Passing 50-question mastery tests yields strong IQ gain based on accuracy
+            return sum + (ratio >= 0.7 ? Math.round(ratio * 10) : Math.round(ratio * 3));
+        }
+        return sum + Math.round(ratio * 5);
+    }, 0);
 
     return (
         <GamificationContext.Provider
@@ -503,6 +562,12 @@ export const GamificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
                 setLastReadLearn,
                 lastReadDua,
                 setLastReadDua,
+                passedSurahTests,
+                markSurahTestPassed,
+                passedHadithChapters,
+                markHadithChapterPassed,
+                completedProphets,
+                markProphetCompleted,
                 completedLessons,
                 markLessonCompleted,
                 quizRecords,

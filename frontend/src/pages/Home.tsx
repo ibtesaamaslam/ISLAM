@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import {
     BookOpen, MessageCircle, Star, Sparkles, ChevronRight,
-    Heart, GraduationCap, Bookmark
+    Heart, GraduationCap, Bookmark, ScrollText
 } from 'lucide-react';
 import DailyDhikrWidget from '../components/DailyDhikrWidget';
 import PrayerTimesWidget from '../components/PrayerTimesWidget';
@@ -86,37 +86,45 @@ const Home = () => {
                     </div>
                 </motion.div>
 
-                {/* 4 Feature Cards Directly Below Start the Adventure */}
-                <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-7">
+                {/* 5 Feature Cards Directly Below Start the Adventure */}
+                <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-7">
                     <FeatureCard
                         to="/quran"
-                        icon={<BookOpen size={30} className="text-white" />}
+                        icon={<BookOpen size={28} className="text-white" />}
                         title="Holy Quran"
-                        desc="Read, listen, explain, and bookmark Surahs & Ayahs."
+                        desc="Read, listen, explain, and pass 50-Q Surah exams."
                         color="bg-emerald-500"
                         hoverText="group-hover:text-emerald-600"
                     />
                     <FeatureCard
                         to="/hadith"
-                        icon={<Star size={30} className="text-white" />}
+                        icon={<Star size={28} className="text-white" />}
                         title="4 Hadith Books"
-                        desc="Complete Bukhari, Muslim, Abu Dawood & Tirmidhi (#1 to end)."
+                        desc="Bukhari, Muslim, Abu Dawood & Tirmidhi with chapter exams."
                         color="bg-amber-500"
                         hoverText="group-hover:text-amber-600"
                     />
                     <FeatureCard
                         to="/learn"
-                        icon={<GraduationCap size={30} className="text-white" />}
+                        icon={<GraduationCap size={28} className="text-white" />}
                         title="Learn & Way of Life"
-                        desc="Seerah, Fiqh, Morals, Social Life, Career, Music & IQ Quizzes."
+                        desc="Seerah, Fiqh, Morals, Social Life, Career & Quizzes."
                         color="bg-purple-500"
                         hoverText="group-hover:text-purple-600"
                     />
                     <FeatureCard
+                        to="/prophets"
+                        icon={<ScrollText size={28} className="text-white" />}
+                        title="25 Prophets"
+                        desc="Complete detailed timelines from Adam (AS) to Muhammad ﷺ."
+                        color="bg-orange-500"
+                        hoverText="group-hover:text-orange-600"
+                    />
+                    <FeatureCard
                         to="/chat"
-                        icon={<MessageCircle size={30} className="text-white" />}
+                        icon={<MessageCircle size={28} className="text-white" />}
                         title="Ask by Topic"
-                        desc="3–4 grounded references: Quran, Hadith & Fiqh perspective."
+                        desc="Grounded references: Quran, Hadith & Fiqh perspective."
                         color="bg-sky-500"
                         hoverText="group-hover:text-sky-600"
                     />

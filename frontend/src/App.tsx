@@ -4,6 +4,7 @@ import Home from './pages/Home';
 import QuranReader from './pages/quran/QuranReader';
 import HadithViewer from './pages/hadiths/HadithViewer';
 import LearnHub from './pages/learn/LearnHub';
+import ProphetsPage from './pages/prophets/ProphetsPage';
 import BookmarksPage from './pages/bookmarks/BookmarksPage';
 import Chat from './pages/Chat';
 import DiscoverIslam from './pages/discover/DiscoverIslam';
@@ -31,6 +32,7 @@ function App() {
               <Route path="/hadith" element={<HadithViewer />} />
               <Route path="/hadiths" element={<HadithViewer />} />
               <Route path="/learn" element={<LearnHub />} />
+              <Route path="/prophets" element={<ProphetsPage />} />
               <Route path="/bookmarks" element={<BookmarksPage />} />
               <Route path="/duas" element={<DailyDuas />} />
               <Route path="/daily-duas" element={<DailyDuas />} />

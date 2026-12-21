@@ -2,13 +2,14 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { motion, AnimatePresence } from 'motion/react';
-import { ChevronLeft, ChevronRight, Play, Pause, BookOpen, Sparkles, Search, Download, Check, WifiOff, HelpCircle, Volume2, StopCircle, Bookmark, History, Headphones, Radio, SkipForward, SkipBack, Repeat } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Play, Pause, BookOpen, Sparkles, Search, Download, Check, CheckCircle2, WifiOff, HelpCircle, Volume2, StopCircle, Bookmark, History, Headphones, Radio, SkipForward, SkipBack, Repeat, Award } from 'lucide-react';
 import { useGamification } from '../../contexts/GamificationContext';
 import { GoogleGenAI } from "@google/genai";
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import surahListData from '../../data/surahList.json';
 import { playAiVoice, stopCurrentAiVoice, VoicePlaybackController } from '../../utils/aiVoice';
+import MasteryQuizModal from '../../components/MasteryQuizModal';
 
 export type AudioMode = 'arabic_only' | 'urdu_only' | 'arabic_urdu' | 'full';
 
@@ -322,7 +323,8 @@ const QuranReader = () => {
     const [downloadProgress, setDownloadProgress] = useState(0);
     const [isDownloaded, setIsDownloaded] = useState(false);
 
-    const { addPoints, unlockAchievement, surahBookmarks, toggleSurahBookmark, setLastReadQuran } = useGamification();
+    const { addPoints, unlockAchievement, surahBookmarks, toggleSurahBookmark, setLastReadQuran, passedSurahTests, markSurahTestPassed, quizRecords } = useGamification();
+    const [surahTestOpen, setSurahTestOpen] = useState(false);
 
     // Save bookmarks to localStorage
     useEffect(() => {
@@ -411,8 +413,16 @@ const QuranReader = () => {
         }, 120);
     }, [sura, loadedSura, loading, ayas]);
 
-    // Support /quran?resume=1 from Home / Bookmarks
+    // Support /quran?sura=N and /quran?resume=1 from Home / Bookmarks / Progress
     useEffect(() => {
+        const suraParam = Number(searchParams.get('sura'));
+        if (suraParam >= 1 && suraParam <= 114 && !hasHandledQueryResumeRef.current) {
+            hasHandledQueryResumeRef.current = true;
+            if (sura !== suraParam) {
+                setSura(suraParam);
+            }
+            return;
+        }
         if (searchParams.get('resume') === '1' && lastRead && !hasHandledQueryResumeRef.current) {
             hasHandledQueryResumeRef.current = true;
             pendingResumeSurahRef.current = lastRead.surah;
@@ -1558,6 +1568,9 @@ const QuranReader = () => {
                                                 className="p-3 hover:bg-sky-50 cursor-pointer flex justify-between items-center border-b border-slate-50 last:border-0"
                                             >
                                                 <span className="font-bold text-slate-700 text-sm">{s.number}. {s.englishName}</span>
+                                                {passedSurahTests.includes(s.number) && (
+                                                    <CheckCircle2 size={15} className="text-emerald-600 shrink-0" />
+                                                )}
                                             </div>
                                         ))}
                                         {filteredSurahs.length === 0 && (
@@ -1574,6 +1587,11 @@ const QuranReader = () => {
                                         <h1 className="text-xl sm:text-2xl font-black text-slate-800 drop-shadow-sm whitespace-normal break-words leading-tight">
                                             {surahInfo ? `${surahInfo.englishName}` : `Surah ${sura}`}
                                         </h1>
+                                        {passedSurahTests.includes(sura) && (
+                                            <span title="Surah mastery quiz passed" className="mt-1 shrink-0">
+                                                <CheckCircle2 size={20} className="text-emerald-600" />
+                                            </span>
+                                        )}
                                         <button
                                             type="button"
                                             onClick={() => toggleSurahBookmark(sura)}
@@ -2213,10 +2231,78 @@ const QuranReader = () => {
                                 </motion.div>
                             );
                         })}
+
+                        {/* End-of-Surah 50-Question Hard Mastery Test */}
+                        {surahInfo && ayas.length > 0 && (
+                            <section className={`rounded-[2.5rem] p-6 sm:p-8 border-4 border-white shadow-[0_10px_0_rgba(0,0,0,0.08)] flex flex-wrap items-center justify-between gap-5 ${
+                                passedSurahTests.includes(sura) ? 'bg-emerald-50' : 'bg-gradient-to-br from-amber-50 to-orange-50'
+                            }`}>
+                                <div className="space-y-1.5 flex-1 min-w-[240px]">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <span className={`inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-[11px] font-black uppercase ${
+                                            passedSurahTests.includes(sura)
+                                                ? 'bg-emerald-600 text-white'
+                                                : 'bg-amber-200 text-amber-950'
+                                        }`}>
+                                            {passedSurahTests.includes(sura) ? (
+                                                <><CheckCircle2 size={13} /> Surah Completed ✓</>
+                                            ) : (
+                                                <><Award size={13} /> Hard Mastery Exam · 50 Questions</>
+                                            )}
+                                        </span>
+                                        {quizRecords[`surah-test-${sura}`] && (
+                                            <span className="text-xs font-black text-slate-700 tabular-nums">
+                                                Best: {quizRecords[`surah-test-${sura}`].bestScore}/{quizRecords[`surah-test-${sura}`].total}
+                                            </span>
+                                        )}
+                                    </div>
+                                    <h3 className="text-xl sm:text-2xl font-black text-slate-900">
+                                        Surah {surahInfo.englishName} Mastery Test
+                                    </h3>
+                                    <p className="text-xs sm:text-sm font-bold text-slate-600">
+                                        Pass with at least 70% (35/50) to earn the green completion tick for Surah {surahInfo.englishName} and raise your real Islamic IQ. Every answer shows red/green grading with its exact reference.
+                                    </p>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => setSurahTestOpen(true)}
+                                    className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm shadow-[0_4px_0_#065f46] active:translate-y-[2px] active:shadow-none transition-all cursor-pointer shrink-0"
+                                >
+                                    <Award size={18} />
+                                    <span>{passedSurahTests.includes(sura) ? 'Retake 50-Q Exam' : 'Take 50-Q Test'}</span>
+                                </button>
+                            </section>
+                        )}
                     </div>
                 )}
             </div>
         </div>
+
+        <MasteryQuizModal
+            isOpen={surahTestOpen}
+            onClose={() => setSurahTestOpen(false)}
+            quizTitle={`Surah ${surahInfo?.englishName || sura} (${surahInfo?.name || ''})`}
+            quizSubtitle={`${surahInfo?.revelationType || ''} · ${surahInfo?.numberOfAyahs || ''} Ayahs · Pass with 70% (35/50) to tick completed`}
+            badgeLabel="50-Question Hard Surah Exam"
+            passPercent={70}
+            fetchConfig={{
+                cacheKey: `surah_${sura}_v1`,
+                type: 'surah',
+                title: `Surah ${surahInfo?.englishName || sura} (Surah #${sura})`,
+                subtitle: `${surahInfo?.revelationType || ''}, ${surahInfo?.numberOfAyahs || ''} verses, meaning: "${surahInfo?.englishNameTranslation || ''}"`,
+                contextSnippet: ayas
+                    .filter(a => a.number > 0)
+                    .slice(0, 18)
+                    .map(a => `${sura}:${a.number} ${a.translation}`)
+                    .join('\n'),
+                totalCount: 50,
+            }}
+            onComplete={(score, total, passed) => {
+                if (passed) {
+                    markSurahTestPassed(sura, score, total);
+                }
+            }}
+        />
 
                     {/* Hidden PDF Content */}
             <div style={{ position: 'absolute', top: '-10000px', left: '-10000px' }}>

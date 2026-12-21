@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { BookOpen, MessageCircle, Home, Star, GraduationCap, Bookmark, Compass, Heart } from 'lucide-react';
+import { BookOpen, MessageCircle, Home, Star, GraduationCap, ScrollText, Bookmark, Compass, Heart } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useGamification } from '../contexts/GamificationContext';
 import LevelsAndAchievementsModal from './LevelsAndAchievementsModal';
@@ -32,6 +32,11 @@ const Navbar: React.FC = () => {
             to: '/learn', icon: GraduationCap, label: 'Learn',
             activeBg: 'bg-purple-500', activeBorder: 'border-purple-700', shadowColor: 'shadow-purple-300/60',
             idleClass: 'bg-purple-50/90 hover:bg-purple-100 text-purple-700 border-purple-200',
+        },
+        {
+            to: '/prophets', icon: ScrollText, label: 'Prophets',
+            activeBg: 'bg-orange-500', activeBorder: 'border-orange-700', shadowColor: 'shadow-orange-300/60',
+            idleClass: 'bg-orange-50/90 hover:bg-orange-100 text-orange-700 border-orange-200',
         },
         {
             to: '/bookmarks', icon: Bookmark, label: totalSaved > 0 ? `Saved (${totalSaved})` : 'Saved',
@@ -99,7 +104,7 @@ const Navbar: React.FC = () => {
                             <motion.div
                                 whileHover={{ scale: 1.05 }}
                                 whileTap={{ scale: 0.95 }}
-                                className={`flex flex-col items-center justify-center w-12 h-12 sm:w-16 sm:h-14 md:w-20 md:h-16 rounded-2xl transition-all duration-200 border-b-4 active:border-b-0 active:translate-y-1 ${
+                                className={`flex flex-col items-center justify-center w-11 h-12 sm:w-15 sm:h-14 md:w-[74px] md:h-16 rounded-2xl transition-all duration-200 border-b-4 active:border-b-0 active:translate-y-1 ${
                                     isActive
                                         ? `${item.activeBg} ${item.activeBorder} text-white shadow-lg ${item.shadowColor}`
                                         : item.idleClass

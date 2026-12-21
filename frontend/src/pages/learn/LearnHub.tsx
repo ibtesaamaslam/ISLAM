@@ -354,12 +354,6 @@ export default function LearnHub() {
                     >
                         <ArrowLeft size={16} /> Home
                     </Link>
-
-                    <div className="flex items-center gap-2.5">
-                        <span className="px-3.5 py-1.5 rounded-full bg-white border-2 border-emerald-200 text-emerald-800 font-black text-xs tabular-nums shadow-sm">
-                            Islamic IQ: {islamicIQ}
-                        </span>
-                    </div>
                 </div>
 
                 {/* Hero Header */}
