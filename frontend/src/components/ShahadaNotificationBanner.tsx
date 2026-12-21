@@ -102,7 +102,7 @@ export const ShahadaNotificationBanner: React.FC = () => {
                         // 3. Play English translation with calm, gentle, natural female voice
                         setPlayingLanguage('en');
                         playAiVoice("I bear witness that there is no deity worthy of worship except Allah, and I bear witness that Muhammad is the Messenger of Allah.", {
-                            lang: 'en-US',
+                            lang: 'en-GB',
                             onEnd: () => {
                                 setIsPlayingAudio(false);
                                 setPlayingLanguage(null);
@@ -140,7 +140,7 @@ export const ShahadaNotificationBanner: React.FC = () => {
         // Speak soothing congratulation: "Mā Shā' Allāh! Takbeer! Allāhu Akbar!"
         try {
             playAiVoice("Mā Shā' Allāh! Takbeer! Allāhu Akbar! Welcome to Islam!", {
-                lang: 'en-US'
+                lang: 'en-GB'
             });
         } catch {}
     };

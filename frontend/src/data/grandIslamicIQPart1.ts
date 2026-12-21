@@ -169,9 +169,9 @@ export const GRAND_IQ_PART_1: MasteryQuestion[] = [
         id: 'giq-19',
         category: 'Quran',
         question: 'Which woman is the ONLY female mentioned BY NAME in the Holy Quran?',
-        options: ['Asiyah, wife of Pharaoh', 'Hajar (RA)', 'Maryam bint Imran (AS)', 'Hawwa (AS)'],
+        options: ['Hazrat Asiya (RA), wife of Pharaoh', 'Hazrat Hajra (AS)', 'Hazrat Maryam bint ‘Imran (AS)', 'Hazrat Hawwa (AS)'],
         correctIndex: 2,
-        explanation: 'Maryam (AS) is the only woman named explicitly in the Quran — mentioned 34 times and honored with an entire Surah titled after her.',
+        explanation: 'Hazrat Maryam (AS) is the only woman named explicitly in the Quran — mentioned 34 times and honored with an entire Surah titled after her.',
         reference: 'Surah Maryam (19); Surah Ali Imran (3:42)',
     },
     {

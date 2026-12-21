@@ -488,7 +488,7 @@ export const dhikrList: DhikrItem[] = [
         "englishMeaning": "Our Lord, we have wronged ourselves, and if You do not forgive us and have mercy upon us, we will surely be among the losers.",
         "urduMeaning": "اے ہمارے رب! ہم نے اپنی جانوں پر ظلم کیا، اور اگر تو نے ہمیں نہ بخشا اور ہم پر رحم نہ کیا تو ہم یقیناً نقصان اٹھانے والوں میں سے ہو جائیں گے۔",
         "urduVirtue": "حضرت محمد ﷺ نے فرمایا: ”سیدنا آدم اور حوا علیہما السلام کی توبہ کی قرآنی دعا؛ جس سے اللہ تعالیٰ نے ان کی توبہ قبول فرمائی اور ان پر رحم فرمایا۔“",
-        "virtue": "The Prophet Muhammad (ﷺ) said: “The Quranic prayer of Adam and Hawwa (AS) through which Allah accepted their repentance and showered them with mercy.”",
+        "virtue": "The Prophet Muhammad (ﷺ) said: “The Quranic prayer of Adam and Hazrat Hawwa (AS) through which Allah accepted their repentance and showered them with mercy.”",
         "reference": "Quran Surah Al-A'raf (7:23)",
         "recommendedGoal": 7,
         "category": "Prophetic Repentance",

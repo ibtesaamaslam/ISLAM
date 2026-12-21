@@ -240,7 +240,7 @@ export const discoverTopics: DiscoverTopic[] = [
     keyTakeaways: [
       'The largest annual peaceful human gathering on earth',
       'Universal brotherhood with zero discrimination by race or status',
-      'Commemorates the sacrifices of Prophet Ibrahim, Hajar, and Ismail'
+      'Commemorates the sacrifices of Prophet Ibrahim, Hazrat Hajra (AS), and Ismail'
     ],
     evidenceOrCitation: 'Quran 22:27: "And proclaim to the people the Hajj; they will come to you on foot and on every lean camel."',
     iconName: 'Compass',
@@ -1056,7 +1056,7 @@ export const discoverTopics: DiscoverTopic[] = [
     content: 'Hajj is an obligatory once-in-a-lifetime journey for every Muslim who is physically and financially able. Over two million believers from every nation, race, social class, and language converge upon Makkah, all dressed in identical unstitched white garments (Ihram). Kings stand shoulder-to-shoulder with farmers, stripping away worldly titles to stand equal before their Creator.',
     keyTakeaways: [
       'The largest annual peaceful assembly of human equality on Earth',
-      'Traces the sacrifices of Prophet Ibrahim, his wife Hajar, and Prophet Muhammad ﷺ',
+      'Traces the sacrifices of Prophet Ibrahim, his wife Hazrat Hajra (AS), and Prophet Muhammad ﷺ',
       'The climax occurs on the plains of Arafat, in prayer and tears of repentance'
     ],
     evidenceOrCitation: 'Surah Al-Hajj (22:27): "And proclaim to the people the Hajj; they will come to you on foot and on every lean camel..."',
@@ -1715,7 +1715,7 @@ export const discoverTopics: DiscoverTopic[] = [
     tag: 'First Prophet',
     readingTime: '3 min',
     badge: 'Prophet of Allah',
-    content: 'Adam was the first human being and the first prophet of God, created from clay into which Allah breathed the spirit of life. Given intellect and the names of all things, angels prostrated before him in veneration of God\'s creation, except Iblis (Satan) who refused out of racist arrogance. After eating from the forbidden tree, Adam and Hawwa (Eve) turned to God in sincere repentance and were completely forgiven without any hereditary curse.',
+    content: 'Adam was the first human being and the first prophet of God, created from clay into which Allah breathed the spirit of life. Given intellect and the names of all things, angels prostrated before him in veneration of God\'s creation, except Iblis (Satan) who refused out of racist arrogance. After eating from the forbidden tree, Adam and Hazrat Hawwa (AS) (Eve) turned to God in sincere repentance and were completely forgiven without any hereditary curse.',
     keyTakeaways: [
       'Created with dignity and endowed with intellect and linguistic capacity',
       'Rebuked Iblis\'s pride ("I am better than him; you created me from fire and him from clay")',
@@ -1789,11 +1789,11 @@ export const discoverTopics: DiscoverTopic[] = [
     tag: 'Obedience',
     readingTime: '3 min',
     badge: 'Prophet of Allah',
-    content: 'Left as an infant with his mother Hajar in the barren valley of Makkah, their desperate search for water between the hills of Safa and Marwah caused the miraculous Zamzam spring to gush forth. As a youth, Ismail exemplified unmatched trust when his father shared his vision of sacrifice, submitting peacefully to God\'s will. Together, father and son rebuilt the foundations of the sacred Kaaba.',
+    content: 'Left as an infant with his mother Hazrat Hajra (AS) in the barren valley of Makkah, their desperate search for water between the hills of Safa and Marwah caused the miraculous Zamzam spring to gush forth. As a youth, Ismail exemplified unmatched trust when his father shared his vision of sacrifice, submitting peacefully to God\'s will. Together, father and son rebuilt the foundations of the sacred Kaaba.',
     keyTakeaways: [
       'The ancestor of Prophet Muhammad ﷺ through the northern Arab tribes',
       'The source of the sacred Zamzam spring that continues to quench millions of pilgrims',
-      'The Sa\'i rite in Hajj commemorates his mother Hajar’s courageous resilience'
+      'The Sa\'i rite in Hajj commemorates his mother Hazrat Hajra (AS)’s courageous resilience'
     ],
     evidenceOrCitation: 'Surah As-Saffat (37:101-107) and Surah Al-Baqarah (2:127).',
     iconName: 'Droplets',
@@ -1801,7 +1801,7 @@ export const discoverTopics: DiscoverTopic[] = [
       question: 'Which miraculous well in Makkah gushed forth beneath infant Ismail’s feet?',
       options: ['The Well of Joseph', 'The Well of Zamzam', 'The Springs of Moses', 'The Siloam Pool'],
       correct: 1,
-      explanation: 'The Well of Zamzam sprang forth miraculously in the desert to save infant Ismail and Hajar.'
+      explanation: 'The Well of Zamzam sprang forth miraculously in the desert to save infant Ismail and Hazrat Hajra (AS).'
     }
   },
   {

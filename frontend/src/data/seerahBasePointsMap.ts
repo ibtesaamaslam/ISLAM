@@ -4,11 +4,11 @@
  */
 export const BASE_STORY_POINTS_EN: Record<string, string[]> = {
     'pre-ibrahim': [
-        'Under direct divine command, Prophet Ibrahim (peace be upon him) traveled southward through vast desert valleys settling Hajar and infant Ismail near the dry hills of Bakkah with only a water-skin and bag of dates.',
-        'When Hajar asked calmly whether Allah had commanded this abandonment, Ibrahim answered Yes — and she replied with immortal faith: Then He will never leave us to perish!',
-        'When water ran dry and baby Ismail cried beneath the scorching sun, Hajar climbed Safa and Marwah seven desperate times scanning the horizon for travelers — birthing the eternal ritual of Sa’i.',
+        'Under direct divine command, Prophet Ibrahim (peace be upon him) traveled southward through vast desert valleys settling Hazrat Hajra (AS) and infant Ismail near the dry hills of Bakkah with only a water-skin and bag of dates.',
+        'When Hazrat Hajra (AS) asked calmly whether Allah had commanded this abandonment, Ibrahim answered Yes — and she replied with immortal faith: Then He will never leave us to perish!',
+        'When water ran dry and baby Ismail cried beneath the scorching sun, Hazrat Hajra (AS) climbed Safa and Marwah seven desperate times scanning the horizon for travelers — birthing the eternal ritual of Sa’i.',
         'Angel Jibril struck the earth beside Ismail’s kicking heel, unleashing the miraculous sparkling spring of Zamzam that continues nourishing millions daily millennia later.',
-        'Circling desert birds drew the Yemeni tribe of Jurhum into the valley; honoring Hajar’s authority, they politely requested permission to settle beside the well, laying Makkah’s very first urban roots.',
+        'Circling desert birds drew the Yemeni tribe of Jurhum into the valley; honoring Hazrat Hajra (AS)’s authority, they politely requested permission to settle beside the well, laying Makkah’s very first urban roots.',
     ],
     'pre-kabah': [
         'Years later when Ismail reached youth, Allah commanded father and son to uncover and raise the ancient sacred foundations of the Ka’bah strictly for pure monotheism.',

@@ -452,7 +452,7 @@ export const FIQH_CHAPTERS: FiqhChapter[] = [
         arabicTerm: 'كِتَابُ الْحَجِّ وَالْعُمْرَة',
         subtitle: 'Conditions, Ihram & Miqat, 3 types of Hajj, day-by-day itinerary (8th–13th Dhul Hijjah) & Qurbani',
         evidence: 'Surah Ali ‘Imran (3:97); Sahih al-Bukhari 1521',
-        overviewKids: 'Once in a lifetime, Muslims who can afford it wear simple white clothes and travel to Makkah to remember Prophet Ibrahim, Hajar, and our beloved Prophet ﷺ — all standing equal before Allah!',
+        overviewKids: 'Once in a lifetime, Muslims who can afford it wear simple white clothes and travel to Makkah to remember Prophet Ibrahim, Hazrat Hajra (AS), and our beloved Prophet ﷺ — all standing equal before Allah!',
         overviewAdult: 'Hajj is obligatory once in a lifetime for every sane, adult Muslim possessing physical, financial, and safe travel ability (istita’ah) without harming dependents’ essential needs.',
         subHeadings: [
             {

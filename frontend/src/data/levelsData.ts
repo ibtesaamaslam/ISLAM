@@ -793,7 +793,7 @@ export const LEVELS_100: LevelInfo[] = [
         tierName: "Guardians of the Sanctuary",
         tierColor: "from-teal-600 to-emerald-700",
         requiredXp: 5200,
-        funFact: "The Sai commemorates Lady Hajar running between the two hills seven times searching for water for baby Ismail (AS)!"
+        funFact: "The Sai commemorates Hazrat Hajra (AS) running between the two hills seven times searching for water for baby Ismail (AS)!"
     },
     {
         level: 54,

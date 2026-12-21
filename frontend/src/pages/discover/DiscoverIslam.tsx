@@ -14,7 +14,7 @@ import {
   DiscoverTopic,
   DiscoverCategory
 } from '../../data/discoverTopicsData';
-import { playAiVoice, stopCurrentAiVoice } from '../../utils/aiVoice';
+import { playAiVoiceSequence, stopCurrentAiVoice } from '../../utils/aiVoice';
 import PlayExplainBar from '../../components/PlayExplainBar';
 
 // Map icon string names to Lucide icon components or emojis with matching colors
@@ -155,12 +155,18 @@ export default function DiscoverIslam() {
     }
 
     setSpeakingTopicId(topic.id);
+    window.setTimeout(() => {
+      document.getElementById(`discover-card-${topic.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 60);
     const textToSpeak = `${topic.title}. ${topic.subtitle}. ${topic.content}`;
 
-    playAiVoice(textToSpeak, {
-      lang: 'en-US',
-      onEnd: () => setSpeakingTopicId(null),
-      onError: () => setSpeakingTopicId(null)
+    playAiVoiceSequence(
+      [{ text: textToSpeak, lang: 'en-GB' }],
+      {
+        onError: () => setSpeakingTopicId(null),
+      }
+    ).promise.finally(() => {
+      setSpeakingTopicId((curr) => (curr === topic.id ? null : curr));
     });
   };
 
@@ -341,11 +347,16 @@ export default function DiscoverIslam() {
 
                   return (
                     <motion.div
+                      id={`discover-card-${topic.id}`}
                       key={topic.id}
                       layout
                       initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
-                      className="border border-emerald-100/90 rounded-2xl sm:rounded-3xl p-5 sm:p-6 bg-white hover:border-emerald-300 transition-all shadow-2xs hover:shadow-sm"
+                      className={`border-2 rounded-2xl sm:rounded-3xl p-5 sm:p-6 bg-white transition-all duration-300 shadow-2xs ${
+                        isSpeaking
+                          ? 'border-sky-500 ring-4 ring-sky-300 shadow-[0_0_26px_rgba(14,165,233,0.38)] scale-[1.01]'
+                          : 'border-emerald-100/90 hover:border-emerald-300 hover:shadow-sm'
+                      }`}
                     >
                       <div className="flex items-start gap-4 sm:gap-5">
                         {/* Left rounded square icon box */}
@@ -364,8 +375,8 @@ export default function DiscoverIslam() {
                             {/* UNIFIED ACTION BAR: [▶ Play] and [✨ Explain] */}
                             <div className="flex items-center gap-2">
                               <PlayExplainBar
-                                isPlaying={isSpeaking}
-                                onPlay={() => handleToggleSpeech(topic)}
+                                isPlayingEnglish={isSpeaking}
+                                onPlayEnglish={() => handleToggleSpeech(topic)}
                                 isExplaining={isExpanded}
                                 onExplain={() => setExpandedTopicId(isExpanded ? null : topic.id)}
                               />

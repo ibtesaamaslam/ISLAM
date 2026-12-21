@@ -106,6 +106,7 @@ export default function LearnHub() {
 
     // Audio
     const [playingId, setPlayingId] = useState<string | null>(null);
+    const [playingLang, setPlayingLang] = useState<'ur' | 'en' | null>(null);
     const activeVoiceRef = useRef<VoicePlaybackController | null>(null);
 
     const stopVoice = () => {
@@ -116,6 +117,7 @@ export default function LearnHub() {
         }
         stopCurrentAiVoice();
         setPlayingId(null);
+        setPlayingLang(null);
     };
 
     useEffect(() => {
@@ -188,8 +190,15 @@ export default function LearnHub() {
         snippet?: string;
     }
 
-    const handlePlayText = async (id: string, arabic?: string, urdu?: string, english?: string, meta?: LearnMeta) => {
-        if (playingId === id) {
+    const handlePlayText = async (
+        id: string,
+        arabic?: string,
+        urdu?: string,
+        english?: string,
+        meta?: LearnMeta,
+        mode: 'ur' | 'en' = 'en'
+    ) => {
+        if (playingId === id && playingLang === mode) {
             stopVoice();
             return;
         }
@@ -199,10 +208,25 @@ export default function LearnHub() {
         }
         const session = playSessionRef.current;
         setPlayingId(id);
+        setPlayingLang(mode);
+
+        window.setTimeout(() => {
+            const el = document.getElementById(`learn-card-${id}`) || document.getElementById(id);
+            el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 60);
+
         const segments: Array<{ text: string; lang: string }> = [];
         if (arabic) segments.push({ text: arabic, lang: 'ar-SA' });
-        if (urdu) segments.push({ text: urdu, lang: 'ur-PK' });
-        if (english) segments.push({ text: english, lang: 'en-GB' });
+        if (mode === 'ur' && urdu) {
+            segments.push({ text: urdu, lang: 'ur-PK' });
+        } else if (mode === 'en' && english) {
+            segments.push({ text: english, lang: 'en-GB' });
+        } else if (urdu) {
+            segments.push({ text: urdu, lang: 'ur-PK' });
+        } else if (english) {
+            segments.push({ text: english, lang: 'en-GB' });
+        }
+
         try {
             const ctrl = playAiVoiceSequence(segments);
             activeVoiceRef.current = ctrl;
@@ -210,6 +234,7 @@ export default function LearnHub() {
         } finally {
             if (playSessionRef.current === session) {
                 setPlayingId(null);
+                setPlayingLang(null);
                 activeVoiceRef.current = null;
             }
         }
@@ -491,7 +516,7 @@ export default function LearnHub() {
                                                     sectionLabel: era.shortLabel,
                                                     eraId: era.id,
                                                     snippet: era.summary.slice(0, 120),
-                                                });
+                                                }, 'en');
                                             }}
                                             className={`px-3 py-2.5 rounded-2xl border-2 text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
                                                 active
@@ -536,8 +561,15 @@ export default function LearnHub() {
                             return (
                                 <section key={era.id} className="space-y-4">
                                     {/* Distinct Era Banner Sub-Heading */}
-                                    <div className="bg-gradient-to-r from-emerald-700 to-teal-600 text-white rounded-[2rem] p-6 border-4 border-white shadow-[0_8px_0_rgba(0,0,0,0.1)] space-y-3">
-                                        {/* Top Row: Span Badge + Arabic Title (moved here) + Play/Pause Button */}
+                                    <div
+                                        id={eraBannerAudioId}
+                                        className={`bg-gradient-to-r from-emerald-700 to-teal-600 text-white rounded-[2rem] p-6 border-4 transition-all duration-300 space-y-3 scroll-mt-24 ${
+                                            isEraBannerPlaying
+                                                ? 'border-yellow-300 ring-4 ring-yellow-300/80 shadow-[0_0_28px_rgba(253,224,71,0.5)]'
+                                                : 'border-white shadow-[0_8px_0_rgba(0,0,0,0.1)]'
+                                        }`}
+                                    >
+                                        {/* Top Row: Span Badge + Arabic Title + Play Urdu & Play English */}
                                         <div className="flex flex-wrap items-center justify-between gap-3">
                                             <span className="inline-block px-3 py-1 rounded-full bg-white/20 text-white font-black text-[11px] uppercase tracking-wider shrink-0">
                                                 {era.span} • {era.subHeadings.length} detailed events
@@ -547,25 +579,44 @@ export default function LearnHub() {
                                                 {era.arabicTitle}
                                             </span>
 
-                                            <button
-                                                type="button"
-                                                onClick={() => handlePlayText(eraBannerAudioId, era.arabicTitle, eraUrduSpeech, eraEnglishSpeech, {
-                                                    tab: 'seerah',
-                                                    title: era.title,
-                                                    sectionLabel: era.shortLabel,
-                                                    eraId: era.id,
-                                                    snippet: era.summary.slice(0, 120),
-                                                })}
-                                                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full font-black text-xs shadow-[0_3px_0_rgba(0,0,0,0.18)] cursor-pointer transition-all shrink-0 ${
-                                                    isEraBannerPlaying
-                                                        ? 'bg-rose-500 text-white hover:bg-rose-600'
-                                                        : 'bg-white text-emerald-800 hover:bg-amber-100'
-                                                }`}
-                                                aria-label={isEraBannerPlaying ? 'Pause Era narration' : 'Play Era narration'}
-                                            >
-                                                {isEraBannerPlaying ? <Square size={12} fill="currentColor" /> : <Play size={12} fill="currentColor" />}
-                                                <span>{isEraBannerPlaying ? 'Pause' : 'Play'}</span>
-                                            </button>
+                                            <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handlePlayText(eraBannerAudioId, era.arabicTitle, eraUrduSpeech, eraEnglishSpeech, {
+                                                        tab: 'seerah',
+                                                        title: era.title,
+                                                        sectionLabel: era.shortLabel,
+                                                        eraId: era.id,
+                                                        snippet: era.summary.slice(0, 120),
+                                                    }, 'ur')}
+                                                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-black text-xs shadow-[0_3px_0_rgba(0,0,0,0.18)] cursor-pointer transition-all ${
+                                                        isEraBannerPlaying && playingLang === 'ur'
+                                                            ? 'bg-emerald-400 text-slate-950 ring-2 ring-white'
+                                                            : 'bg-white text-emerald-900 hover:bg-emerald-50'
+                                                    }`}
+                                                >
+                                                    {isEraBannerPlaying && playingLang === 'ur' ? <Square size={11} fill="currentColor" /> : <Play size={11} fill="currentColor" />}
+                                                    <span>{isEraBannerPlaying && playingLang === 'ur' ? 'Stop Urdu' : 'Play Urdu'}</span>
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handlePlayText(eraBannerAudioId, era.arabicTitle, eraUrduSpeech, eraEnglishSpeech, {
+                                                        tab: 'seerah',
+                                                        title: era.title,
+                                                        sectionLabel: era.shortLabel,
+                                                        eraId: era.id,
+                                                        snippet: era.summary.slice(0, 120),
+                                                    }, 'en')}
+                                                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-black text-xs shadow-[0_3px_0_rgba(0,0,0,0.18)] cursor-pointer transition-all ${
+                                                        isEraBannerPlaying && playingLang === 'en'
+                                                            ? 'bg-yellow-300 text-slate-950 ring-2 ring-white'
+                                                            : 'bg-white text-sky-900 hover:bg-sky-50'
+                                                    }`}
+                                                >
+                                                    {isEraBannerPlaying && playingLang === 'en' ? <Square size={11} fill="currentColor" /> : <Play size={11} fill="currentColor" />}
+                                                    <span>{isEraBannerPlaying && playingLang === 'en' ? 'Stop English' : 'Play English'}</span>
+                                                </button>
+                                            </div>
                                         </div>
 
                                         {seerahLang !== 'ur' && (
@@ -609,7 +660,11 @@ export default function LearnHub() {
                                                 <article
                                                     id={`learn-card-${sh.id}`}
                                                     key={sh.id}
-                                                    className="bg-white rounded-[2rem] p-6 border-4 border-white shadow-[0_8px_0_rgba(0,0,0,0.08)] space-y-3"
+                                                    className={`bg-white rounded-[2rem] p-6 border-4 transition-all duration-300 space-y-3 scroll-mt-24 ${
+                                                        isPlaying
+                                                            ? 'border-purple-500 ring-4 ring-purple-300 shadow-[0_0_26px_rgba(168,85,247,0.4)] scale-[1.01]'
+                                                            : 'border-white shadow-[0_8px_0_rgba(0,0,0,0.08)]'
+                                                    }`}
                                                 >
                                                     <div className="space-y-2">
                                                         <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
@@ -625,7 +680,7 @@ export default function LearnHub() {
                                                                     </span>
                                                                 )}
                                                             </div>
-                                                            <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                                            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => handlePlayText(sh.id, sh.arabicLabel, urduSpeech, englishSpeech, {
@@ -634,11 +689,33 @@ export default function LearnHub() {
                                                                         sectionLabel: era.shortLabel,
                                                                         eraId: era.id,
                                                                         snippet: enText.slice(0, 120),
-                                                                    })}
-                                                                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-sky-50 border-2 border-sky-200 text-sky-900 font-black text-xs cursor-pointer"
+                                                                    }, 'ur')}
+                                                                    className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full border-2 font-black text-xs cursor-pointer ${
+                                                                        isPlaying && playingLang === 'ur'
+                                                                            ? 'bg-emerald-600 text-white border-emerald-700'
+                                                                            : 'bg-emerald-50 border-emerald-200 text-emerald-900 hover:bg-emerald-100'
+                                                                    }`}
                                                                 >
-                                                                    {isPlaying ? <Square size={12} fill="currentColor" /> : <Play size={12} fill="currentColor" />}
-                                                                    <span>{isPlaying ? 'Stop' : 'Play'}</span>
+                                                                    {isPlaying && playingLang === 'ur' ? <Square size={11} fill="currentColor" /> : <Play size={11} fill="currentColor" />}
+                                                                    <span>{isPlaying && playingLang === 'ur' ? 'Stop Urdu' : 'Play Urdu'}</span>
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handlePlayText(sh.id, sh.arabicLabel, urduSpeech, englishSpeech, {
+                                                                        tab: 'seerah',
+                                                                        title: sh.title,
+                                                                        sectionLabel: era.shortLabel,
+                                                                        eraId: era.id,
+                                                                        snippet: enText.slice(0, 120),
+                                                                    }, 'en')}
+                                                                    className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full border-2 font-black text-xs cursor-pointer ${
+                                                                        isPlaying && playingLang === 'en'
+                                                                            ? 'bg-sky-600 text-white border-sky-700'
+                                                                            : 'bg-sky-50 border-sky-200 text-sky-900 hover:bg-sky-100'
+                                                                    }`}
+                                                                >
+                                                                    {isPlaying && playingLang === 'en' ? <Square size={11} fill="currentColor" /> : <Play size={11} fill="currentColor" />}
+                                                                    <span>{isPlaying && playingLang === 'en' ? 'Stop English' : 'Play English'}</span>
                                                                 </button>
                                                                 <button
                                                                     type="button"
@@ -877,13 +954,21 @@ export default function LearnHub() {
                                                             const done = completedLessons.includes(sub.id);
                                                             const isPlaying = playingId === sub.id;
                                                             return (
-                                                                <div id={`learn-card-${sub.id}`} key={sub.id} className="bg-white rounded-3xl p-5 border-2 border-slate-200/80 space-y-3">
+                                                                <div
+                                                                    id={`learn-card-${sub.id}`}
+                                                                    key={sub.id}
+                                                                    className={`bg-white rounded-3xl p-5 border-4 transition-all duration-300 space-y-3 scroll-mt-24 ${
+                                                                        isPlaying
+                                                                            ? 'border-purple-500 ring-4 ring-purple-300 shadow-[0_0_24px_rgba(168,85,247,0.38)]'
+                                                                            : 'border-slate-200/80'
+                                                                    }`}
+                                                                >
                                                                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
                                                                         <h3 className="text-lg sm:text-xl font-black text-slate-900 flex items-center gap-2">
                                                                             <BookOpen size={17} className="text-sky-600 shrink-0" />
                                                                             {sub.heading}
                                                                         </h3>
-                                                                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                                                        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                                                                             {sub.arabicSub && (
                                                                                 <span className="font-arabic text-lg text-emerald-700" dir="rtl">{sub.arabicSub}</span>
                                                                             )}
@@ -894,11 +979,15 @@ export default function LearnHub() {
                                                                                     title: sub.heading,
                                                                                     sectionLabel: `Fiqh · ${chapter.title}`,
                                                                                     snippet: sub.adultDetail.slice(0, 120),
-                                                                                })}
-                                                                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-sky-50 border-2 border-sky-200 text-sky-900 font-black text-xs cursor-pointer"
+                                                                                }, 'en')}
+                                                                                className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full border-2 font-black text-xs cursor-pointer ${
+                                                                                    isPlaying && playingLang === 'en'
+                                                                                        ? 'bg-sky-600 text-white border-sky-700'
+                                                                                        : 'bg-sky-50 border-sky-200 text-sky-900 hover:bg-sky-100'
+                                                                                }`}
                                                                             >
-                                                                                {isPlaying ? <Square size={12} fill="currentColor" /> : <Play size={12} fill="currentColor" />}
-                                                                                <span>{isPlaying ? 'Stop' : 'Play'}</span>
+                                                                                {isPlaying && playingLang === 'en' ? <Square size={11} fill="currentColor" /> : <Play size={11} fill="currentColor" />}
+                                                                                <span>{isPlaying && playingLang === 'en' ? 'Stop English' : 'Play English'}</span>
                                                                             </button>
                                                                             <button
                                                                                 type="button"
@@ -1027,7 +1116,11 @@ export default function LearnHub() {
                                     <article
                                         id={`learn-card-${topic.id}`}
                                         key={topic.id}
-                                        className="bg-white rounded-[2rem] p-6 border-4 border-white shadow-[0_8px_0_rgba(0,0,0,0.08)] flex flex-col justify-between gap-4"
+                                        className={`bg-white rounded-[2rem] p-6 border-4 transition-all duration-300 flex flex-col justify-between gap-4 scroll-mt-24 ${
+                                            isPlaying
+                                                ? 'border-purple-500 ring-4 ring-purple-300 shadow-[0_0_26px_rgba(168,85,247,0.4)] scale-[1.01]'
+                                                : 'border-white shadow-[0_8px_0_rgba(0,0,0,0.08)]'
+                                        }`}
                                     >
                                         <div className="space-y-3">
                                             <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
@@ -1047,11 +1140,32 @@ export default function LearnHub() {
                                                             title: topic.title,
                                                             sectionLabel: topic.category,
                                                             snippet: topic.adultGuide.slice(0, 120),
-                                                        })}
-                                                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-sky-50 border-2 border-sky-200 text-sky-900 font-black text-xs cursor-pointer"
+                                                        }, 'ur')}
+                                                        className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full border-2 font-black text-xs cursor-pointer ${
+                                                            isPlaying && playingLang === 'ur'
+                                                                ? 'bg-emerald-600 text-white border-emerald-700'
+                                                                : 'bg-emerald-50 border-emerald-200 text-emerald-900 hover:bg-emerald-100'
+                                                        }`}
                                                     >
-                                                        {isPlaying ? <Square size={12} fill="currentColor" /> : <Play size={12} fill="currentColor" />}
-                                                        <span>{isPlaying ? 'Stop' : 'Play'}</span>
+                                                        {isPlaying && playingLang === 'ur' ? <Square size={11} fill="currentColor" /> : <Play size={11} fill="currentColor" />}
+                                                        <span>{isPlaying && playingLang === 'ur' ? 'Stop Urdu' : 'Play Urdu'}</span>
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handlePlayText(topic.id, topic.arabicConcept, topic.urduSummary, `${topic.title}. ${isKids ? topic.kidsGuide : topic.adultGuide}`, {
+                                                            tab: 'morals',
+                                                            title: topic.title,
+                                                            sectionLabel: topic.category,
+                                                            snippet: topic.adultGuide.slice(0, 120),
+                                                        }, 'en')}
+                                                        className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full border-2 font-black text-xs cursor-pointer ${
+                                                            isPlaying && playingLang === 'en'
+                                                                ? 'bg-sky-600 text-white border-sky-700'
+                                                                : 'bg-sky-50 border-sky-200 text-sky-900 hover:bg-sky-100'
+                                                        }`}
+                                                    >
+                                                        {isPlaying && playingLang === 'en' ? <Square size={11} fill="currentColor" /> : <Play size={11} fill="currentColor" />}
+                                                        <span>{isPlaying && playingLang === 'en' ? 'Stop English' : 'Play English'}</span>
                                                     </button>
                                                     <button
                                                         type="button"
@@ -1154,7 +1268,15 @@ export default function LearnHub() {
                             const done = completedLessons.includes(r.id);
                             const isPlaying = playingId === r.id;
                             return (
-                                <article id={`learn-card-${r.id}`} key={r.id} className="bg-white rounded-[2rem] p-6 border-4 border-white shadow-[0_8px_0_rgba(0,0,0,0.08)] space-y-3">
+                                <article
+                                    id={`learn-card-${r.id}`}
+                                    key={r.id}
+                                    className={`bg-white rounded-[2rem] p-6 border-4 transition-all duration-300 space-y-3 scroll-mt-24 ${
+                                        isPlaying
+                                            ? 'border-purple-500 ring-4 ring-purple-300 shadow-[0_0_26px_rgba(168,85,247,0.4)] scale-[1.01]'
+                                            : 'border-white shadow-[0_8px_0_rgba(0,0,0,0.08)]'
+                                    }`}
+                                >
                                     <div className="flex flex-wrap items-start justify-between gap-2 pb-2 border-b border-slate-100">
                                         <div>
                                             <div className="flex flex-wrap items-center gap-2">
@@ -1163,7 +1285,7 @@ export default function LearnHub() {
                                             </div>
                                             <h2 className="text-2xl font-black text-slate-900">{r.title}</h2>
                                         </div>
-                                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                                             <button
                                                 type="button"
                                                 onClick={() => handlePlayText(r.id, r.arabicDua, r.urduMeaning, r.englishMeaning, {
@@ -1171,11 +1293,32 @@ export default function LearnHub() {
                                                     title: r.title,
                                                     sectionLabel: 'Daily Sunnah',
                                                     snippet: r.englishMeaning.slice(0, 120),
-                                                })}
-                                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-sky-50 border-2 border-sky-200 text-sky-900 font-black text-xs cursor-pointer"
+                                                }, 'ur')}
+                                                className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full border-2 font-black text-xs cursor-pointer ${
+                                                    isPlaying && playingLang === 'ur'
+                                                        ? 'bg-emerald-600 text-white border-emerald-700'
+                                                        : 'bg-emerald-50 border-emerald-200 text-emerald-900 hover:bg-emerald-100'
+                                                }`}
                                             >
-                                                {isPlaying ? <Square size={12} fill="currentColor" /> : <Play size={12} fill="currentColor" />}
-                                                <span>{isPlaying ? 'Stop' : 'Play'}</span>
+                                                {isPlaying && playingLang === 'ur' ? <Square size={11} fill="currentColor" /> : <Play size={11} fill="currentColor" />}
+                                                <span>{isPlaying && playingLang === 'ur' ? 'Stop Urdu' : 'Play Urdu'}</span>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => handlePlayText(r.id, r.arabicDua, r.urduMeaning, r.englishMeaning, {
+                                                    tab: 'sunnah',
+                                                    title: r.title,
+                                                    sectionLabel: 'Daily Sunnah',
+                                                    snippet: r.englishMeaning.slice(0, 120),
+                                                }, 'en')}
+                                                className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full border-2 font-black text-xs cursor-pointer ${
+                                                    isPlaying && playingLang === 'en'
+                                                        ? 'bg-sky-600 text-white border-sky-700'
+                                                        : 'bg-sky-50 border-sky-200 text-sky-900 hover:bg-sky-100'
+                                                }`}
+                                            >
+                                                {isPlaying && playingLang === 'en' ? <Square size={11} fill="currentColor" /> : <Play size={11} fill="currentColor" />}
+                                                <span>{isPlaying && playingLang === 'en' ? 'Stop English' : 'Play English'}</span>
                                             </button>
                                             <button
                                                 type="button"

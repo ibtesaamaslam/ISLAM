@@ -89,6 +89,7 @@ export default function HadithViewer() {
         }
         stopCurrentAiVoice();
         setPlayingId(null);
+        setPlayingLang(null);
         setSpeakingStep('');
     };
 
@@ -160,20 +161,31 @@ export default function HadithViewer() {
         }
     };
 
-    const playTriple = async (id: string, arabic: string, urdu: string, english: string, onRecord: () => void) => {
-        if (playingId === id) {
+    const [playingLang, setPlayingLang] = useState<'ur' | 'en' | null>(null);
+
+    const playWithLang = async (id: string, arabic: string, urdu: string, english: string, mode: 'ur' | 'en', onRecord: () => void) => {
+        if (playingId === id && playingLang === mode) {
             stopVoice();
+            setPlayingLang(null);
             return;
         }
         stopVoice();
         const session = playSessionRef.current;
         onRecord();
         setPlayingId(id);
+        setPlayingLang(mode);
+
+        window.setTimeout(() => {
+            document.getElementById(`hadith-card-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 60);
 
         const segments: Array<{ text: string; lang: string; label: string }> = [];
-        if (arabic) segments.push({ text: arabic, lang: 'ar-SA', label: '1/3 Arabic (عربی)' });
-        if (urdu) segments.push({ text: 'اردو ترجمہ: ' + urdu, lang: 'ur-PK', label: '2/3 Urdu (اردو ترجمہ)' });
-        if (english) segments.push({ text: 'English translation: ' + english, lang: 'en-GB', label: '3/3 English' });
+        if (arabic) segments.push({ text: arabic, lang: 'ar-SA', label: 'Arabic (عربی)' });
+        if (mode === 'ur' && urdu) {
+            segments.push({ text: 'اردو ترجمہ: ' + urdu, lang: 'ur-PK', label: 'Urdu (اردو ترجمہ)' });
+        } else if (mode === 'en' && english) {
+            segments.push({ text: english, lang: 'en-GB', label: 'English' });
+        }
 
         try {
             if (segments.length > 0) setSpeakingStep(segments[0].label);
@@ -192,6 +204,7 @@ export default function HadithViewer() {
         } finally {
             if (playSessionRef.current === session) {
                 setPlayingId(null);
+                setPlayingLang(null);
                 setSpeakingStep('');
                 activeControllerRef.current = null;
             }
@@ -559,7 +572,12 @@ export default function HadithViewer() {
                                     return (
                                         <article
                                             key={id}
-                                            className="bg-white rounded-[2rem] p-6 sm:p-7 border-4 border-white shadow-[0_8px_0_rgba(0,0,0,0.08)] space-y-5"
+                                            id={`hadith-card-${id}`}
+                                            className={`bg-white rounded-[2rem] p-6 sm:p-7 border-4 transition-all duration-300 space-y-5 scroll-mt-24 ${
+                                                isPlaying
+                                                    ? 'border-amber-500 ring-4 ring-amber-300 shadow-[0_0_26px_rgba(245,158,11,0.4)] scale-[1.01]'
+                                                    : 'border-white shadow-[0_8px_0_rgba(0,0,0,0.08)]'
+                                            }`}
                                         >
                                             <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b-2 border-slate-100">
                                                 <div className="flex flex-wrap items-center gap-2">
@@ -569,11 +587,18 @@ export default function HadithViewer() {
                                                     <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 font-black text-xs">
                                                         {gradeLabel}
                                                     </span>
+                                                    {isPlaying && (
+                                                        <span className="px-2.5 py-1 rounded-full bg-amber-500 text-white font-black text-[10px] uppercase">
+                                                            Playing · {speakingStep}
+                                                        </span>
+                                                    )}
                                                 </div>
                                                 <div className="flex items-center gap-2 flex-wrap">
                                                     <PlayExplainBar
-                                                        isPlaying={isPlaying}
-                                                        onPlay={() => playTriple(id, h.arabic, h.urdu, h.english, () => recordLiveRead(h))}
+                                                        isPlayingUrdu={isPlaying && playingLang === 'ur'}
+                                                        onPlayUrdu={() => playWithLang(id, h.arabic, h.urdu, h.english, 'ur', () => recordLiveRead(h))}
+                                                        isPlayingEnglish={isPlaying && playingLang === 'en'}
+                                                        onPlayEnglish={() => playWithLang(id, h.arabic, h.urdu, h.english, 'en', () => recordLiveRead(h))}
                                                         isExplaining={isExplaining}
                                                         onExplain={() => {
                                                             recordLiveRead(h);
@@ -858,7 +883,12 @@ export default function HadithViewer() {
                                 return (
                                     <article
                                         key={hadith.id}
-                                        className="bg-white rounded-[2rem] p-6 sm:p-7 border-4 border-white shadow-[0_8px_0_rgba(0,0,0,0.08)] space-y-4"
+                                        id={`hadith-card-${hadith.id}`}
+                                        className={`bg-white rounded-[2rem] p-6 sm:p-7 border-4 transition-all duration-300 space-y-4 scroll-mt-24 ${
+                                            isPlaying
+                                                ? 'border-amber-500 ring-4 ring-amber-300 shadow-[0_0_26px_rgba(245,158,11,0.4)] scale-[1.01]'
+                                                : 'border-white shadow-[0_8px_0_rgba(0,0,0,0.08)]'
+                                        }`}
                                     >
                                         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b-2 border-slate-100">
                                             <div>
@@ -866,13 +896,20 @@ export default function HadithViewer() {
                                                     <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-900">{hadith.topic}</span>
                                                     <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900">{hadith.grading}</span>
                                                     <span className="text-slate-600">{hadith.collection} #{hadith.hadithNumber}</span>
+                                                    {isPlaying && (
+                                                        <span className="px-2.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px] uppercase">
+                                                            Playing · {speakingStep}
+                                                        </span>
+                                                    )}
                                                 </div>
                                                 <p className="text-xs font-bold text-slate-500 mt-1">Narrated by {hadith.narrator}</p>
                                             </div>
-                                            <div className="flex items-center gap-2">
+                                            <div className="flex items-center gap-2 flex-wrap">
                                                 <PlayExplainBar
-                                                    isPlaying={isPlaying}
-                                                    onPlay={() => playTriple(hadith.id, hadith.arabic, hadith.urdu, hadith.english, () => recordTopicRead(hadith))}
+                                                    isPlayingUrdu={isPlaying && playingLang === 'ur'}
+                                                    onPlayUrdu={() => playWithLang(hadith.id, hadith.arabic, hadith.urdu, hadith.english, 'ur', () => recordTopicRead(hadith))}
+                                                    isPlayingEnglish={isPlaying && playingLang === 'en'}
+                                                    onPlayEnglish={() => playWithLang(hadith.id, hadith.arabic, hadith.urdu, hadith.english, 'en', () => recordTopicRead(hadith))}
                                                     isExplaining={isExplaining}
                                                     onExplain={() => {
                                                         recordTopicRead(hadith);

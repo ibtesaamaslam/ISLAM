@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { useGamification } from '../../contexts/GamificationContext';
 import { dailyDuas, duaCategories, DailyDua } from '../../data/dailyDuasData';
-import { playAiVoice, playAiVoiceSequence, stopCurrentAiVoice, VoicePlaybackController } from '../../utils/aiVoice';
+import { playAiVoiceSequence, stopCurrentAiVoice, VoicePlaybackController } from '../../utils/aiVoice';
 import PlayExplainBar from '../../components/PlayExplainBar';
 
 export default function DailyDuas() {
@@ -35,11 +35,11 @@ export default function DailyDuas() {
     });
     const [duaCounters, setDuaCounters] = useState<Record<string, number>>({});
     const [copiedId, setCopiedId] = useState<string | null>(null);
-    const [speakingTrack, setSpeakingTrack] = useState<{ id: string; type: string } | null>(null);
+    const [speakingTrack, setSpeakingTrack] = useState<{ id: string; type: 'ur' | 'en' } | null>(null);
     const [openExplainId, setOpenExplainId] = useState<string | null>(null);
     const activeVoiceRef = useRef<VoicePlaybackController | null>(null);
     const activeDuaIdRef = useRef<string | null>(null);
-    const synthRef = useRef<SpeechSynthesisUtterance | null>(null);
+    const playSessionRef = useRef(0);
 
     // Save favorites to localStorage
     useEffect(() => {
@@ -68,6 +68,7 @@ export default function DailyDuas() {
     }, []);
 
     const stopVoice = () => {
+        playSessionRef.current += 1;
         activeDuaIdRef.current = null;
         if ('speechSynthesis' in window) {
             window.speechSynthesis.cancel();
@@ -108,33 +109,44 @@ export default function DailyDuas() {
         }
     }, [searchParams]);
 
-    // Unified Play: Recites Arabic Dua first, then speaks Urdu translation, then English translation
-    const togglePlayDua = async (dua: DailyDua) => {
-        if (activeDuaIdRef.current === dua.id) {
+    // Unified Play: ALWAYS recites Arabic first, then Urdu OR English using the exact same voice agent
+    const playDuaWithLang = async (dua: DailyDua, mode: 'ur' | 'en') => {
+        if (activeDuaIdRef.current === dua.id && speakingTrack?.type === mode) {
             stopVoice();
             return;
         }
 
         stopVoice();
+        const session = playSessionRef.current;
         saveDuaProgress(dua);
         activeDuaIdRef.current = dua.id;
-        setSpeakingTrack({ id: dua.id, type: 'full' });
+        setSpeakingTrack({ id: dua.id, type: mode });
+
+        window.setTimeout(() => {
+            document.getElementById(`dua-card-${dua.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 60);
+
+        const segments: Array<{ text: string; lang: string }> = [
+            { text: dua.arabic, lang: 'ar-SA' },
+        ];
+        if (mode === 'ur') {
+            segments.push({ text: `اردو ترجمہ: ${dua.urduTranslation}`, lang: 'ur-PK' });
+        } else {
+            segments.push({ text: `English translation: ${dua.englishTranslation}`, lang: 'en-GB' });
+        }
 
         try {
-            const ctrl = playAiVoiceSequence(
-                [
-                    { text: dua.arabic, lang: 'ar-SA' },
-                    { text: `اردو ترجمہ: ${dua.urduTranslation}`, lang: 'ur-PK' },
-                    { text: `English translation: ${dua.englishTranslation}`, lang: 'en-GB' },
-                ],
-                { onError: () => stopVoice() }
-            );
+            const ctrl = playAiVoiceSequence(segments, {
+                onError: () => {
+                    if (playSessionRef.current === session) stopVoice();
+                },
+            });
             activeVoiceRef.current = ctrl;
             await ctrl.promise;
         } catch {
-            stopVoice();
+            if (playSessionRef.current === session) stopVoice();
         } finally {
-            if (activeDuaIdRef.current === dua.id) {
+            if (playSessionRef.current === session && activeDuaIdRef.current === dua.id) {
                 activeDuaIdRef.current = null;
                 setSpeakingTrack(null);
                 activeVoiceRef.current = null;
@@ -144,31 +156,6 @@ export default function DailyDuas() {
 
     const toggleExplain = (id: string) => {
         setOpenExplainId(prev => (prev === id ? null : id));
-    };
-
-    // English voice playback
-    const speakEnglish = (dua: DailyDua) => {
-        if (speakingTrack?.id === dua.id && speakingTrack.type === 'english') {
-            stopVoice();
-            return;
-        }
-
-        stopVoice();
-        setSpeakingTrack({ id: dua.id, type: 'english' });
-
-        const textToSpeak = `${dua.titleEnglish}. ${dua.englishTranslation}.`;
-
-        const ctrl = playAiVoice(textToSpeak, {
-            lang: 'en-US',
-            onEnd: () => {
-                setSpeakingTrack(null);
-                activeVoiceRef.current = null;
-            },
-            onError: () => {
-                stopVoice();
-            }
-        });
-        activeVoiceRef.current = ctrl;
     };
 
     const toggleFavorite = (id: string) => {
@@ -410,8 +397,12 @@ export default function DailyDuas() {
                                         layout
                                         initial={{ y: 15, opacity: 0 }}
                                         animate={{ y: 0, opacity: 1 }}
-                                        className={`bg-white rounded-[2rem] p-5 sm:p-7 border-2 transition-all shadow-sm relative overflow-hidden ${
-                                            isCompleted ? 'border-emerald-300 bg-emerald-50/15' : 'border-amber-200/80 hover:border-amber-300'
+                                        className={`bg-white rounded-[2rem] p-5 sm:p-7 border-2 transition-all duration-300 shadow-sm relative overflow-hidden ${
+                                            isCurrentDuaSpeaking
+                                                ? 'border-amber-500 ring-4 ring-amber-300 shadow-[0_0_28px_rgba(245,158,11,0.42)] scale-[1.01]'
+                                                : isCompleted
+                                                ? 'border-emerald-300 bg-emerald-50/15'
+                                                : 'border-amber-200/80 hover:border-amber-300'
                                         }`}
                                     >
                                         {/* Top Header Row matching user screenshot */}
@@ -476,11 +467,13 @@ export default function DailyDuas() {
                                             </p>
                                         </div>
 
-                                        {/* UNIFIED ACTION BAR: [▶ Play] and [✨ Explain] */}
-                                        <div className="flex justify-center items-center gap-2 mb-4">
+                                        {/* UNIFIED ACTION BAR: [▶ Play Urdu] [▶ Play English] and [✨ Explain] */}
+                                        <div className="flex justify-center items-center gap-2 mb-4 flex-wrap">
                                             <PlayExplainBar
-                                                isPlaying={speakingTrack?.id === dua.id}
-                                                onPlay={() => togglePlayDua(dua)}
+                                                isPlayingUrdu={speakingTrack?.id === dua.id && speakingTrack?.type === 'ur'}
+                                                onPlayUrdu={() => playDuaWithLang(dua, 'ur')}
+                                                isPlayingEnglish={speakingTrack?.id === dua.id && speakingTrack?.type === 'en'}
+                                                onPlayEnglish={() => playDuaWithLang(dua, 'en')}
                                                 isExplaining={openExplainId === dua.id}
                                                 onExplain={() => toggleExplain(dua.id)}
                                             />

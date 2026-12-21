@@ -118,12 +118,19 @@ function normalizeArabicForNaturalSpeech(raw: string): string {
 function normalizeEnglishForNaturalSpeech(raw: string): string {
     return raw
         .replace(/ﷺ/g, ', peace be upon him, ')
-        .replace(/\(PBUH\)|\(SAW\)|\(S\.A\.W\.?\)|\bPBUH\b|\bSAW\b|\bS\.A\.W\.?\b/gi, ' peace be upon him ')
-        .replace(/\(RA\)|\(R\.A\.?\)|\bR\.A\.?\b/gi, ' may Allah be pleased with them ')
-        .replace(/\bRA\b/g, ' may Allah be pleased with them ')
-        .replace(/\(AS\)|\(A\.S\.?\)|\bA\.S\.?\b/gi, ' peace be upon him ')
-        .replace(/\bAS\b/g, ' peace be upon him ')
-        .replace(/\(SWT\)|\bSWT\b/gi, ' glorified and exalted is He ')
+        .replace(/\(PBUH\)|\(SAW\)|\(S\.A\.W\.?\)|\bPBUH\b|\bSAW\b|\bS\.A\.W\.?\b/gi, ', peace be upon him, ')
+        .replace(/\(RA\)|\(R\.A\.?\)|\bR\.A\.?\b/gi, ', may Allah be pleased with them, ')
+        .replace(/\bRA\b/g, ', may Allah be pleased with them, ')
+        .replace(/\(AS\)|\(A\.S\.?\)|\bA\.S\.?\b/gi, ', peace be upon him, ')
+        .replace(/\bAS\b/g, ', peace be upon him, ')
+        .replace(/\(SWT\)|\bSWT\b/gi, ', glorified and exalted is He, ')
+        .replace(/\bHazrat\b/gi, 'Hazrat')
+        .replace(/\bSurah\s+([A-Za-z'\-\s]+?)\s+(\d+):(\d+)(?:[–\-](\d+))?/gi, (_m, name, ch, v1, v2) =>
+            v2 ? `Surah ${name.trim()}, chapter ${ch}, verses ${v1} to ${v2}` : `Surah ${name.trim()}, chapter ${ch}, verse ${v1}`
+        )
+        .replace(/\b(\d+):(\d+)(?:[–\-](\d+))?\b/g, (_m, ch, v1, v2) =>
+            v2 ? `chapter ${ch}, verses ${v1} to ${v2}` : `chapter ${ch}, verse ${v1}`
+        )
         .replace(/\b(\d+)\s*BCE\b/gi, '$1 before the common era')
         .replace(/\b(\d+)\s*CE\b/gi, '$1 of the common era')
         .replace(/\b(\d+)\s*AH\b/gi, '$1 after Hijrah')
@@ -178,11 +185,11 @@ const MALE_VOICE_PROFILES = {
         pitch: '-2Hz',
     },
     en: {
-        // Deep British Documentary Narrator Male — smooth storytelling cadence, NOT robotic reading
+        // Veteran British Documentary Narrator Male (30+ yrs Islamic history style) — poised, warm, deeply authoritative storytelling
         voice: 'en-GB-RyanNeural',
         lang: 'en-GB',
-        rate: '-6%',
-        pitch: '-4Hz',
+        rate: '-9%',
+        pitch: '-6Hz',
     },
 } as const;
 
@@ -287,7 +294,7 @@ export default async function handler(req: any, res: any) {
                         ? 'Authentic native Classical Arabic male scholar voice. Read words naturally as a whole with classical grammar and serene reverence, never spelling individual letters.'
                         : targetLang === 'ur'
                         ? 'Authentic native Pakistani Urdu male narrator voice. Pronounce every Urdu word and honorific smoothly according to natural Urdu grammar, never spelling individual letters.'
-                        : 'Rich, warm British male documentary narrator voice. Pronounce every word naturally with smooth storytelling cadence and pauses, never spelling abbreviations or reading robotically.';
+                        : 'Seasoned, veteran British male Islamic history documentary narrator with over 30 years of broadcast experience. Speak with rich warmth, calm scholarly authority, poise, unhurried documentary cadence, natural pronunciation of Islamic names and honorifics, and expressive breathing pauses between historical events. Never read robotically or spell out abbreviations.';
 
                 const response = await ai.models.generateContent({
                     model: "gemini-3.8-flash-lite-tts",

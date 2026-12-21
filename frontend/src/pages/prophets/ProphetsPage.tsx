@@ -11,13 +11,17 @@ import {
     ProphetCategory,
     ProphetStory,
 } from '../../data/prophetsData';
+import { PROPHET_QURAN_VERSES } from '../../data/prophetQuranVerses';
 import { useGamification } from '../../contexts/GamificationContext';
 import {
     playAiVoiceSequence,
     stopCurrentAiVoice,
     VoicePlaybackController,
+    VoiceSequenceSegment,
 } from '../../utils/aiVoice';
 import MasteryQuizModal from '../../components/MasteryQuizModal';
+
+type PlayLangMode = 'ur' | 'en';
 
 export default function ProphetsPage() {
     const {
@@ -30,9 +34,12 @@ export default function ProphetsPage() {
     const [activeCategory, setActiveCategory] = useState<ProphetCategory>('All');
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedId, setSelectedId] = useState<string>(PROPHETS_LIST[0].id);
-    const [isPlaying, setIsPlaying] = useState(false);
-    const [playingStepLabel, setPlayingStepLabel] = useState('');
+
+    // Unified playback state (exact same AI voice agents on main AND every stage button)
     const [playingTargetId, setPlayingTargetId] = useState<string | null>(null);
+    const [playingMode, setPlayingMode] = useState<PlayLangMode | null>(null);
+    const [activeHighlightStepId, setActiveHighlightStepId] = useState<string | null>(null);
+    const [playingStepLabel, setPlayingStepLabel] = useState('');
     const [quizModalProphet, setQuizModalProphet] = useState<ProphetStory | null>(null);
 
     const activeCtrlRef = useRef<VoicePlaybackController | null>(null);
@@ -46,14 +53,24 @@ export default function ProphetsPage() {
             activeCtrlRef.current = null;
         }
         stopCurrentAiVoice();
-        setIsPlaying(false);
         setPlayingTargetId(null);
+        setPlayingMode(null);
+        setActiveHighlightStepId(null);
         setPlayingStepLabel('');
     };
 
     useEffect(() => {
         return () => stopVoice();
     }, []);
+
+    const scrollToElementById = (elId: string) => {
+        window.setTimeout(() => {
+            const el = document.getElementById(elId);
+            if (el) {
+                el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }, 60);
+    };
 
     const filteredProphets = useMemo(() => {
         const q = searchQuery.trim().toLowerCase();
@@ -98,100 +115,163 @@ export default function ProphetsPage() {
         }
     };
 
-    const handlePlayProphet = async (prophet: ProphetStory) => {
+    // Main Prophet Play (Urdu or English) — ALWAYS reads Arabic first, then steps through every stage
+    // with automatic smooth scrolling & glowing boundary highlight on the active stage!
+    const handlePlayProphet = async (prophet: ProphetStory, mode: PlayLangMode) => {
         const targetId = `prophet-${prophet.id}`;
-        if (isPlaying && playingTargetId === targetId) {
+        if (playingTargetId === targetId && playingMode === mode) {
             stopVoice();
             return;
         }
         stopVoice();
         const session = playSessionRef.current;
-        setIsPlaying(true);
         setPlayingTargetId(targetId);
+        setPlayingMode(mode);
+        setActiveHighlightStepId(`prophet-hero-${prophet.id}`);
+        scrollToElementById(`prophet-hero-${prophet.id}`);
 
-        const englishFull = [
-            `${prophet.nameEnglish}. ${prophet.titleEnglish}.`,
-            prophet.summaryEnglish,
-            ...prophet.timeline.map(
-                t => `${t.stepNumber}. ${t.heading}. ${t.detailEnglish}`
-            ),
-        ].join(' ');
+        const segments: VoiceSequenceSegment[] = [];
+        const segmentMeta: Array<{ highlightId: string; label: string }> = [];
 
-        const urduFull = [
-            `${prophet.nameUrdu}۔ ${prophet.titleUrdu}۔`,
-            prophet.summaryUrdu,
-            ...prophet.timeline.map(
-                t => `${t.stepNumber}۔ ${t.headingUrdu}۔ ${t.detailUrdu}`
-            ),
-        ].join(' ');
+        // 1. Arabic introduction first (always!)
+        segments.push({ text: `${prophet.nameArabic}، ${prophet.titleArabic}`, lang: 'ar-SA' });
+        segmentMeta.push({ highlightId: `prophet-hero-${prophet.id}`, label: 'Arabic' });
 
-        const segments = [
-            { text: `${prophet.nameArabic}، ${prophet.titleArabic}`, lang: 'ar-SA', label: 'Arabic (1/3)' },
-            { text: urduFull, lang: 'ur-PK', label: 'Urdu (2/3)' },
-            { text: englishFull, lang: 'en-GB', label: 'English (3/3)' },
-        ];
+        // 2. Prophet summary in requested language
+        if (mode === 'ur') {
+            segments.push({
+                text: `${prophet.nameUrdu}۔ ${prophet.titleUrdu}۔ ${prophet.summaryUrdu}`,
+                lang: 'ur-PK',
+            });
+            segmentMeta.push({ highlightId: `prophet-hero-${prophet.id}`, label: 'Urdu Intro' });
+        } else {
+            segments.push({
+                text: `${prophet.nameEnglish}. ${prophet.titleEnglish}. ${prophet.summaryEnglish}`,
+                lang: 'en-GB',
+            });
+            segmentMeta.push({ highlightId: `prophet-hero-${prophet.id}`, label: 'English Intro' });
+        }
+
+        // 3. Each chronological stage — auto-scroll + highlight + Quranic Ayah (Arabic -> Urdu/English)!
+        prophet.timeline.forEach(step => {
+            const stepDomId = `prophet-step-card-${prophet.id}-${step.stepNumber}`;
+            const verse = PROPHET_QURAN_VERSES[`${prophet.id}-${step.stepNumber}`];
+
+            if (verse) {
+                segments.push({ text: verse.arabic, lang: 'ar-SA' });
+                segmentMeta.push({ highlightId: stepDomId, label: `Stage ${step.stepNumber} · Arabic Ayah` });
+            }
+
+            if (mode === 'ur') {
+                const textUr = [
+                    `مرحلہ ${step.stepNumber}۔ ${step.headingUrdu}۔ ${step.detailUrdu}`,
+                    verse ? `قرآنی آیت کا ترجمہ: ${verse.urdu}۔ حوالہ: ${verse.ref}` : '',
+                ]
+                    .filter(Boolean)
+                    .join(' ');
+                segments.push({ text: textUr, lang: 'ur-PK' });
+                segmentMeta.push({ highlightId: stepDomId, label: `Stage ${step.stepNumber} · Urdu` });
+            } else {
+                const textEn = [
+                    `Stage ${step.stepNumber}: ${step.heading}. ${step.detailEnglish}`,
+                    verse ? `In the Holy Quran, ${verse.ref}, Allah reveals: ${verse.english}` : '',
+                ]
+                    .filter(Boolean)
+                    .join(' ');
+                segments.push({ text: textEn, lang: 'en-GB' });
+                segmentMeta.push({ highlightId: stepDomId, label: `Stage ${step.stepNumber} · English` });
+            }
+        });
 
         try {
-            setPlayingStepLabel(segments[0].label);
-            const ctrl = playAiVoiceSequence(
-                segments.map(s => ({ text: s.text, lang: s.lang })),
-                {
-                    onSegmentStart: idx => {
-                        if (playSessionRef.current === session && segments[idx]) {
-                            setPlayingStepLabel(segments[idx].label);
-                        }
-                    },
-                }
-            );
+            if (segmentMeta[0]) setPlayingStepLabel(segmentMeta[0].label);
+            const ctrl = playAiVoiceSequence(segments, {
+                onSegmentStart: idx => {
+                    if (playSessionRef.current !== session) return;
+                    const meta = segmentMeta[idx];
+                    if (meta) {
+                        setPlayingStepLabel(meta.label);
+                        setActiveHighlightStepId(meta.highlightId);
+                        scrollToElementById(meta.highlightId);
+                    }
+                },
+            });
             activeCtrlRef.current = ctrl;
             await ctrl.promise;
         } finally {
             if (playSessionRef.current === session) {
-                setIsPlaying(false);
                 setPlayingTargetId(null);
+                setPlayingMode(null);
+                setActiveHighlightStepId(null);
                 setPlayingStepLabel('');
                 activeCtrlRef.current = null;
             }
         }
     };
 
-    const handlePlayStep = async (prophet: ProphetStory, stepNumber: number) => {
+    // Individual Stage Play (Urdu or English) — uses the EXACT SAME voice agents!
+    // ALWAYS reads Arabic first (Prophet Arabic / Quranic Ayah Arabic), then Urdu or English!
+    const handlePlayStep = async (prophet: ProphetStory, stepNumber: number, mode: PlayLangMode) => {
         const step = prophet.timeline.find(t => t.stepNumber === stepNumber);
         if (!step) return;
         const targetId = `${prophet.id}-step-${stepNumber}`;
-        if (isPlaying && playingTargetId === targetId) {
+        const stepDomId = `prophet-step-card-${prophet.id}-${step.stepNumber}`;
+        if (playingTargetId === targetId && playingMode === mode) {
             stopVoice();
             return;
         }
         stopVoice();
         const session = playSessionRef.current;
-        setIsPlaying(true);
         setPlayingTargetId(targetId);
+        setPlayingMode(mode);
+        setActiveHighlightStepId(stepDomId);
+        scrollToElementById(stepDomId);
 
-        const segments = [
-            { text: `${prophet.nameArabic}`, lang: 'ar-SA', label: 'Arabic (1/3)' },
-            { text: `${step.stepNumber}۔ ${step.headingUrdu}۔ ${step.detailUrdu}`, lang: 'ur-PK', label: 'Urdu (2/3)' },
-            { text: `Stage ${step.stepNumber}: ${step.heading}. ${step.detailEnglish}`, lang: 'en-GB', label: 'English (3/3)' },
+        const verse = PROPHET_QURAN_VERSES[`${prophet.id}-${step.stepNumber}`];
+        const segments: VoiceSequenceSegment[] = [
+            {
+                text: verse ? `${prophet.nameArabic}۔ ${verse.arabic}` : prophet.nameArabic,
+                lang: 'ar-SA',
+            },
         ];
+        const labels = [verse ? 'Arabic Ayah' : 'Arabic'];
+
+        if (mode === 'ur') {
+            const urduSpeech = [
+                `${step.stepNumber}۔ ${step.headingUrdu}۔ ${step.detailUrdu}`,
+                verse ? `قرآنی آیت کا اردو ترجمہ: ${verse.urdu}` : '',
+            ]
+                .filter(Boolean)
+                .join(' ');
+            segments.push({ text: urduSpeech, lang: 'ur-PK' });
+            labels.push('Urdu');
+        } else {
+            const englishSpeech = [
+                `Stage ${step.stepNumber}: ${step.heading}. ${step.detailEnglish}`,
+                verse ? `In the Holy Quran, ${verse.ref}: ${verse.english}` : '',
+            ]
+                .filter(Boolean)
+                .join(' ');
+            segments.push({ text: englishSpeech, lang: 'en-GB' });
+            labels.push('English');
+        }
 
         try {
-            setPlayingStepLabel(segments[0].label);
-            const ctrl = playAiVoiceSequence(
-                segments.map(s => ({ text: s.text, lang: s.lang })),
-                {
-                    onSegmentStart: idx => {
-                        if (playSessionRef.current === session && segments[idx]) {
-                            setPlayingStepLabel(segments[idx].label);
-                        }
-                    },
-                }
-            );
+            setPlayingStepLabel(labels[0]);
+            const ctrl = playAiVoiceSequence(segments, {
+                onSegmentStart: idx => {
+                    if (playSessionRef.current === session && labels[idx]) {
+                        setPlayingStepLabel(labels[idx]);
+                    }
+                },
+            });
             activeCtrlRef.current = ctrl;
             await ctrl.promise;
         } finally {
             if (playSessionRef.current === session) {
-                setIsPlaying(false);
                 setPlayingTargetId(null);
+                setPlayingMode(null);
+                setActiveHighlightStepId(null);
                 setPlayingStepLabel('');
                 activeCtrlRef.current = null;
             }
@@ -202,6 +282,7 @@ export default function ProphetsPage() {
     const completionPct = Math.round(
         (completedProphets.length / PROPHETS_LIST.length) * 100
     );
+    const heroHighlighted = activeHighlightStepId === `prophet-hero-${activeProphet.id}`;
 
     return (
         <div className="min-h-screen bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] bg-fixed bg-sky-300 font-sans pb-32 overflow-x-hidden">
@@ -231,7 +312,7 @@ export default function ProphetsPage() {
                                 Stories of the <span className="text-orange-600">Prophets</span>
                             </h1>
                             <p className="text-xs sm:text-sm font-bold text-slate-600 mt-1">
-                                Complete chronological timelines from Prophet Adam (AS) to Prophet Muhammad ﷺ — Arabic, Urdu &amp; deep English detail with verified references.
+                                Complete chronological timelines with authentic Quranic Ayat (Arabic, Urdu &amp; English) — Play Urdu or Play English reads Arabic first and auto-scrolls stage by stage.
                             </p>
                         </div>
                     </div>
@@ -294,7 +375,7 @@ export default function ProphetsPage() {
                         })}
                     </div>
 
-                    {/* Horizontal / Grid Selector of Prophets */}
+                    {/* Grid Selector of Prophets */}
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5 max-h-[300px] overflow-y-auto pr-1">
                         {filteredProphets.map(p => {
                             const selected = p.id === activeProphet.id;
@@ -354,8 +435,13 @@ export default function ProphetsPage() {
                 {/* Active Prophet Detailed Story Card */}
                 <div ref={detailRef} className="space-y-6 scroll-mt-6">
                     {/* Hero Banner */}
-                    <section className={`rounded-[2.4rem] p-6 sm:p-8 text-white border-4 border-white shadow-[0_12px_0_rgba(0,0,0,0.12)] bg-gradient-to-br ${activeProphet.themeColor}`}>
-                        {/* Top Header Controls: Play + Mark Read + Arabic Name */}
+                    <section
+                        id={`prophet-hero-${activeProphet.id}`}
+                        className={`rounded-[2.4rem] p-6 sm:p-8 text-white border-4 shadow-[0_12px_0_rgba(0,0,0,0.12)] bg-gradient-to-br transition-all duration-300 ${activeProphet.themeColor} ${
+                            heroHighlighted ? 'border-yellow-300 ring-4 ring-yellow-300/80 shadow-[0_0_28px_rgba(253,224,71,0.55)]' : 'border-white'
+                        }`}
+                    >
+                        {/* Top Header Controls: Play Urdu + Play English + Mark Read */}
                         <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
                             <div className="flex flex-wrap items-center gap-2">
                                 <span className="px-3 py-1 rounded-full bg-white/20 text-white text-xs font-black uppercase tracking-wider">
@@ -374,25 +460,54 @@ export default function ProphetsPage() {
                             <div className="flex flex-wrap items-center gap-2">
                                 <button
                                     type="button"
-                                    onClick={() => handlePlayProphet(activeProphet)}
-                                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white text-slate-900 hover:bg-amber-50 font-black text-xs shadow-[0_3px_0_rgba(0,0,0,0.18)] active:translate-y-[2px] active:shadow-none cursor-pointer"
+                                    onClick={() => handlePlayProphet(activeProphet, 'ur')}
+                                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full font-black text-xs shadow-[0_3px_0_rgba(0,0,0,0.18)] active:translate-y-[2px] active:shadow-none cursor-pointer ${
+                                        playingTargetId === `prophet-${activeProphet.id}` && playingMode === 'ur'
+                                            ? 'bg-emerald-400 text-slate-950 ring-2 ring-white'
+                                            : 'bg-white text-emerald-900 hover:bg-emerald-50'
+                                    }`}
+                                    title="Reads Arabic first, then Urdu across all stages"
                                 >
-                                    {isPlaying && playingTargetId === `prophet-${activeProphet.id}` ? (
+                                    {playingTargetId === `prophet-${activeProphet.id}` && playingMode === 'ur' ? (
                                         <>
-                                            <Pause size={14} className="text-orange-600" />
-                                            <span>Stop {playingStepLabel}</span>
+                                            <Pause size={13} />
+                                            <span>Stop ({playingStepLabel})</span>
                                         </>
                                     ) : (
                                         <>
-                                            <Play size={14} className="text-orange-600 fill-orange-600" />
-                                            <span>Play Story</span>
+                                            <Play size={13} className="fill-emerald-700 text-emerald-700" />
+                                            <span>Play Urdu</span>
                                         </>
                                     )}
                                 </button>
+
+                                <button
+                                    type="button"
+                                    onClick={() => handlePlayProphet(activeProphet, 'en')}
+                                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full font-black text-xs shadow-[0_3px_0_rgba(0,0,0,0.18)] active:translate-y-[2px] active:shadow-none cursor-pointer ${
+                                        playingTargetId === `prophet-${activeProphet.id}` && playingMode === 'en'
+                                            ? 'bg-yellow-300 text-slate-950 ring-2 ring-white'
+                                            : 'bg-white text-sky-900 hover:bg-sky-50'
+                                    }`}
+                                    title="Reads Arabic first, then English documentary narrator across all stages"
+                                >
+                                    {playingTargetId === `prophet-${activeProphet.id}` && playingMode === 'en' ? (
+                                        <>
+                                            <Pause size={13} />
+                                            <span>Stop ({playingStepLabel})</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Play size={13} className="fill-sky-700 text-sky-700" />
+                                            <span>Play English</span>
+                                        </>
+                                    )}
+                                </button>
+
                                 <button
                                     type="button"
                                     onClick={() => markProphetCompleted(activeProphet.id)}
-                                    className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full font-black text-xs shadow-[0_3px_0_rgba(0,0,0,0.18)] cursor-pointer ${
+                                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full font-black text-xs shadow-[0_3px_0_rgba(0,0,0,0.18)] cursor-pointer ${
                                         isCompleted
                                             ? 'bg-emerald-500 text-white'
                                             : 'bg-black/25 hover:bg-black/40 text-white'
@@ -506,47 +621,82 @@ export default function ProphetsPage() {
                                 Complete Chronological Story Timeline ({activeProphet.timeline.length} Detailed Stages)
                             </h3>
                             <span className="px-3 py-1 rounded-full bg-white text-orange-700 text-xs font-black shadow-sm">
-                                Every Stage Fully Expanded
+                                Auto-Scroll &amp; Quranic Ayat Included
                             </span>
                         </div>
 
                         <div className="space-y-4">
                             {activeProphet.timeline.map(step => {
+                                const stepDomId = `prophet-step-card-${activeProphet.id}-${step.stepNumber}`;
                                 const stepPlayId = `${activeProphet.id}-step-${step.stepNumber}`;
-                                const stepActive = isPlaying && playingTargetId === stepPlayId;
+                                const isStepHighlighted = activeHighlightStepId === stepDomId;
+                                const isStepUrdu = playingTargetId === stepPlayId && playingMode === 'ur';
+                                const isStepEnglish = playingTargetId === stepPlayId && playingMode === 'en';
+                                const verse = PROPHET_QURAN_VERSES[`${activeProphet.id}-${step.stepNumber}`];
+
                                 return (
                                     <article
                                         key={step.stepNumber}
-                                        className="bg-white rounded-[2rem] p-5 sm:p-6 border-4 border-white shadow-[0_8px_0_rgba(0,0,0,0.08)] space-y-4"
+                                        id={stepDomId}
+                                        className={`bg-white rounded-[2rem] p-5 sm:p-6 border-4 transition-all duration-300 space-y-4 scroll-mt-24 ${
+                                            isStepHighlighted
+                                                ? 'border-orange-500 ring-4 ring-orange-300 shadow-[0_0_28px_rgba(249,115,22,0.42)] scale-[1.01]'
+                                                : 'border-white shadow-[0_8px_0_rgba(0,0,0,0.08)]'
+                                        }`}
                                     >
-                                        {/* Top Row: Stage Number + Play Button */}
+                                        {/* Top Row: Stage Number + Play Urdu + Play English */}
                                         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
                                             <div className="flex items-center gap-3 min-w-0">
-                                                <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-500 text-white font-black text-lg flex items-center justify-center shadow-[0_3px_0_#c2410c] shrink-0 tabular-nums">
+                                                <div className={`w-10 h-10 rounded-2xl text-white font-black text-lg flex items-center justify-center shadow-[0_3px_0_#c2410c] shrink-0 tabular-nums ${
+                                                    isStepHighlighted ? 'bg-gradient-to-br from-orange-600 to-rose-500 animate-pulse' : 'bg-gradient-to-br from-orange-500 to-amber-500'
+                                                }`}>
                                                     {step.stepNumber}
                                                 </div>
                                                 <div className="min-w-0">
-                                                    <span className="text-[10px] font-black uppercase tracking-wider text-orange-600 block">
-                                                        {step.eraLabel}
-                                                    </span>
+                                                    <div className="flex flex-wrap items-center gap-2">
+                                                        <span className="text-[10px] font-black uppercase tracking-wider text-orange-600">
+                                                            {step.eraLabel}
+                                                        </span>
+                                                        {isStepHighlighted && (
+                                                            <span className="px-2 py-0.5 rounded-full bg-orange-500 text-white text-[9px] font-black uppercase">
+                                                                Playing Now · {playingStepLabel}
+                                                            </span>
+                                                        )}
+                                                    </div>
                                                     <h4 className="text-base sm:text-xl font-black text-slate-900 leading-tight">
                                                         {step.heading}
                                                     </h4>
                                                 </div>
                                             </div>
 
-                                            <button
-                                                type="button"
-                                                onClick={() => handlePlayStep(activeProphet, step.stepNumber)}
-                                                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-black border-2 cursor-pointer shrink-0 ${
-                                                    stepActive
-                                                        ? 'bg-orange-500 text-white border-orange-600'
-                                                        : 'bg-sky-50 text-sky-900 border-sky-200 hover:bg-sky-100'
-                                                }`}
-                                            >
-                                                {stepActive ? <Pause size={13} /> : <Play size={13} />}
-                                                <span>{stepActive ? `Stop (${playingStepLabel})` : 'Play'}</span>
-                                            </button>
+                                            <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handlePlayStep(activeProphet, step.stepNumber, 'ur')}
+                                                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-black border-2 cursor-pointer ${
+                                                        isStepUrdu
+                                                            ? 'bg-emerald-600 text-white border-emerald-700'
+                                                            : 'bg-emerald-50 text-emerald-900 border-emerald-200 hover:bg-emerald-100'
+                                                    }`}
+                                                    title="Reads Arabic first, then Urdu"
+                                                >
+                                                    {isStepUrdu ? <Pause size={12} /> : <Play size={12} className="fill-emerald-700 text-emerald-700" />}
+                                                    <span>{isStepUrdu ? 'Stop Urdu' : 'Play Urdu'}</span>
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handlePlayStep(activeProphet, step.stepNumber, 'en')}
+                                                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-black border-2 cursor-pointer ${
+                                                        isStepEnglish
+                                                            ? 'bg-sky-600 text-white border-sky-700'
+                                                            : 'bg-sky-50 text-sky-900 border-sky-200 hover:bg-sky-100'
+                                                    }`}
+                                                    title="Reads Arabic first, then English documentary narrator"
+                                                >
+                                                    {isStepEnglish ? <Pause size={12} /> : <Play size={12} className="fill-sky-700 text-sky-700" />}
+                                                    <span>{isStepEnglish ? 'Stop English' : 'Play English'}</span>
+                                                </button>
+                                            </div>
                                         </div>
 
                                         {/* English Detailed Story */}
@@ -554,7 +704,42 @@ export default function ProphetsPage() {
                                             {step.detailEnglish}
                                         </p>
 
-                                        {/* Urdu Box */}
+                                        {/* Verified Quranic Ayat Block (Arabic + Urdu + English) */}
+                                        {verse && (
+                                            <div className="bg-gradient-to-br from-emerald-50 via-teal-50/70 to-sky-50 border-2 border-emerald-300 rounded-2xl p-4 sm:p-5 space-y-3">
+                                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                                    <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-black uppercase tracking-wider">
+                                                        <BookOpen size={12} /> Quranic Ayat · {verse.ref}
+                                                    </span>
+                                                    <span className="font-nastaliq text-sm text-emerald-900 font-bold" dir="rtl">
+                                                        قرآنِ مجید سے براہِ راست حوالہ
+                                                    </span>
+                                                </div>
+
+                                                <p className="font-arabic text-2xl sm:text-3xl text-emerald-950 text-right leading-[2.3]" dir="rtl">
+                                                    ﴿ {verse.arabic} ﴾
+                                                </p>
+
+                                                <div className="pt-2.5 border-t border-emerald-200/80 text-right" dir="rtl">
+                                                    <p className="font-nastaliq text-base sm:text-lg text-slate-800 leading-[2.35]">
+                                                        {verse.urdu}
+                                                    </p>
+                                                </div>
+
+                                                <div className="pt-2.5 border-t border-emerald-200/80">
+                                                    <p className="text-xs sm:text-sm font-bold text-emerald-950 italic leading-relaxed">
+                                                        “{verse.english}” — <span className="not-italic font-black">{verse.ref}</span>
+                                                    </p>
+                                                    {verse.contextNote && (
+                                                        <p className="text-xs font-semibold text-slate-600 mt-1">
+                                                            {verse.contextNote}
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {/* Urdu Detailed Story Box */}
                                         <div className="bg-amber-50/80 border-2 border-amber-200/90 rounded-2xl p-4 text-right space-y-1.5" dir="rtl">
                                             <p className="font-nastaliq text-lg sm:text-xl font-bold text-amber-950 leading-[2]">
                                                 {step.stepNumber}۔ {step.headingUrdu}
@@ -568,7 +753,7 @@ export default function ProphetsPage() {
                                         <div className="flex items-center justify-between flex-wrap gap-2 pt-1 text-xs font-black text-emerald-800">
                                             <span className="inline-flex items-center gap-1.5 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
                                                 <BookOpen size={13} />
-                                                Reference: {step.reference}
+                                                Authentic References: {step.reference}
                                             </span>
                                         </div>
                                     </article>
@@ -620,7 +805,7 @@ export default function ProphetsPage() {
                                 Test Your Understanding of {activeProphet.nameEnglish}
                             </h3>
                             <p className="text-xs sm:text-sm font-bold text-slate-600">
-                                Every answer highlights red/green and displays its verified Quran or Hadith reference below.
+                                Opens full-screen with red/green grading and verified Quran or Hadith references.
                             </p>
                         </div>
                         <button

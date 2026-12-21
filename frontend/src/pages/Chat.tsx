@@ -57,19 +57,28 @@ export default function Chat() {
     const [result, setResult] = useState<StructuredAnswer | null>(null);
     const [langView, setLangView] = useState<'both' | 'en' | 'ur'>('both');
     const [playingKey, setPlayingKey] = useState<string | null>(null);
+    const [playingLang, setPlayingLang] = useState<'ur' | 'en' | null>(null);
     const activeVoiceRef = useRef<VoicePlaybackController | null>(null);
+    const playSessionRef = useRef(0);
 
     const stopVoice = () => {
+        playSessionRef.current += 1;
         if (activeVoiceRef.current) {
             try { activeVoiceRef.current.stop(); } catch {}
             activeVoiceRef.current = null;
         }
         stopCurrentAiVoice();
         setPlayingKey(null);
+        setPlayingLang(null);
     };
 
     useEffect(() => {
-        return () => stopVoice();
+        const handleGlobalStop = () => stopVoice();
+        window.addEventListener('app:stop_all_audio', handleGlobalStop);
+        return () => {
+            window.removeEventListener('app:stop_all_audio', handleGlobalStop);
+            stopVoice();
+        };
     }, []);
 
     const handleSearch = async (topicInput?: string) => {
@@ -100,24 +109,39 @@ export default function Chat() {
         }
     };
 
-    const handlePlaySequence = async (key: string, arabic?: string, urdu?: string, english?: string) => {
-        if (playingKey === key) {
+    const handlePlaySequence = async (key: string, mode: 'ur' | 'en', arabic?: string, urdu?: string, english?: string) => {
+        if (playingKey === key && playingLang === mode) {
             stopVoice();
             return;
         }
         stopVoice();
+        const session = playSessionRef.current;
         setPlayingKey(key);
+        setPlayingLang(mode);
+        window.setTimeout(() => {
+            document.getElementById(`chat-card-${key}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 60);
         const segments: Array<{ text: string; lang: string }> = [];
         if (arabic) segments.push({ text: arabic, lang: 'ar-SA' });
-        if (urdu) segments.push({ text: 'اردو ترجمہ: ' + urdu, lang: 'ur-PK' });
-        if (english) segments.push({ text: english, lang: 'en-GB' });
+        if (mode === 'ur' && urdu) {
+            segments.push({ text: 'اردو ترجمہ: ' + urdu, lang: 'ur-PK' });
+        } else if (mode === 'en' && english) {
+            segments.push({ text: english, lang: 'en-GB' });
+        } else if (urdu) {
+            segments.push({ text: 'اردو ترجمہ: ' + urdu, lang: 'ur-PK' });
+        } else if (english) {
+            segments.push({ text: english, lang: 'en-GB' });
+        }
         try {
             const ctrl = playAiVoiceSequence(segments);
             activeVoiceRef.current = ctrl;
             await ctrl.promise;
         } finally {
-            setPlayingKey(null);
-            activeVoiceRef.current = null;
+            if (playSessionRef.current === session) {
+                setPlayingKey(null);
+                setPlayingLang(null);
+                activeVoiceRef.current = null;
+            }
         }
     };
 
@@ -212,10 +236,15 @@ export default function Chat() {
 
                 {result && !loading && (
                     <div className="space-y-5">
-                        <section className="bg-white rounded-[2rem] p-6 border-4 border-white shadow-[0_8px_0_rgba(0,0,0,0.08)] space-y-4">
+                        <section
+                            id="chat-card-sum"
+                            className={`bg-white rounded-[2rem] p-6 border-4 transition-all duration-300 shadow-[0_8px_0_rgba(0,0,0,0.08)] space-y-4 ${
+                                playingKey === 'sum' ? 'border-sky-500 ring-4 ring-sky-300 shadow-[0_0_24px_rgba(14,165,233,0.38)]' : 'border-white'
+                            }`}
+                        >
                             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b-2 border-slate-100">
                                 <h2 className="text-2xl font-black text-slate-900">{result.topic}</h2>
-                                <div className="flex items-center gap-2">
+                                <div className="flex items-center gap-2 flex-wrap">
                                     <div className="inline-flex rounded-full bg-slate-100 p-0.5 text-xs font-black">
                                         {(['both', 'en', 'ur'] as const).map(m => (
                                             <button key={m} type="button" onClick={() => setLangView(m)} className={`px-2.5 py-1 rounded-full cursor-pointer ${langView === m ? 'bg-sky-600 text-white' : 'text-slate-600'}`}>
@@ -223,12 +252,21 @@ export default function Chat() {
                                             </button>
                                         ))}
                                     </div>
+                                    {result.urduSummary && (
+                                        <button
+                                            type="button"
+                                            onClick={() => handlePlaySequence('sum', 'ur', undefined, result.urduSummary, result.summary)}
+                                            className={`inline-flex items-center gap-1 px-3 py-1 rounded-full border-2 font-black text-xs cursor-pointer ${playingKey === 'sum' && playingLang === 'ur' ? 'bg-emerald-600 text-white border-emerald-700' : 'bg-emerald-50 border-emerald-300 text-emerald-900'}`}
+                                        >
+                                            {playingKey === 'sum' && playingLang === 'ur' ? <Square size={11} fill="currentColor" /> : <Play size={11} fill="currentColor" />} Play Urdu
+                                        </button>
+                                    )}
                                     <button
                                         type="button"
-                                        onClick={() => handlePlaySequence('sum', undefined, result.urduSummary, result.summary)}
-                                        className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-sky-50 border-2 border-sky-200 text-sky-900 font-black text-xs cursor-pointer"
+                                        onClick={() => handlePlaySequence('sum', 'en', undefined, result.urduSummary, result.summary)}
+                                        className={`inline-flex items-center gap-1 px-3 py-1 rounded-full border-2 font-black text-xs cursor-pointer ${playingKey === 'sum' && playingLang === 'en' ? 'bg-sky-600 text-white border-sky-700' : 'bg-sky-50 border-sky-300 text-sky-900'}`}
                                     >
-                                        {playingKey === 'sum' ? <Square size={12} fill="currentColor" /> : <Play size={12} fill="currentColor" />} Play
+                                        {playingKey === 'sum' && playingLang === 'en' ? <Square size={11} fill="currentColor" /> : <Play size={11} fill="currentColor" />} Play English
                                     </button>
                                 </div>
                             </div>
@@ -239,18 +277,34 @@ export default function Chat() {
                         </section>
 
                         {result.quranRef && (
-                            <article className="bg-white rounded-[2rem] p-6 border-4 border-white shadow-[0_8px_0_rgba(0,0,0,0.08)] space-y-3">
+                            <article
+                                id="chat-card-q"
+                                className={`bg-white rounded-[2rem] p-6 border-4 transition-all duration-300 shadow-[0_8px_0_rgba(0,0,0,0.08)] space-y-3 ${
+                                    playingKey === 'q' ? 'border-emerald-500 ring-4 ring-emerald-300 shadow-[0_0_24px_rgba(16,185,129,0.38)]' : 'border-white'
+                                }`}
+                            >
                                 <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b-2 border-slate-100">
                                     <span className="inline-flex items-center gap-2 text-xs font-black text-emerald-800 bg-emerald-100 px-3 py-1 rounded-full">
                                         <BookOpen size={14} /> {result.quranRef.surah}:{result.quranRef.ayah}
                                     </span>
-                                    <button
-                                        type="button"
-                                        onClick={() => handlePlaySequence('q', result.quranRef.arabic, result.quranRef.urdu, result.quranRef.english)}
-                                        className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-sky-50 border-2 border-sky-200 text-sky-900 font-black text-xs cursor-pointer"
-                                    >
-                                        {playingKey === 'q' ? <Square size={12} fill="currentColor" /> : <Play size={12} fill="currentColor" />} Play
-                                    </button>
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                        {result.quranRef.urdu && (
+                                            <button
+                                                type="button"
+                                                onClick={() => handlePlaySequence('q', 'ur', result.quranRef.arabic, result.quranRef.urdu, result.quranRef.english)}
+                                                className={`inline-flex items-center gap-1 px-3 py-1 rounded-full border-2 font-black text-xs cursor-pointer ${playingKey === 'q' && playingLang === 'ur' ? 'bg-emerald-600 text-white border-emerald-700' : 'bg-emerald-50 border-emerald-300 text-emerald-900'}`}
+                                            >
+                                                {playingKey === 'q' && playingLang === 'ur' ? <Square size={11} fill="currentColor" /> : <Play size={11} fill="currentColor" />} Play Urdu
+                                            </button>
+                                        )}
+                                        <button
+                                            type="button"
+                                            onClick={() => handlePlaySequence('q', 'en', result.quranRef.arabic, result.quranRef.urdu, result.quranRef.english)}
+                                            className={`inline-flex items-center gap-1 px-3 py-1 rounded-full border-2 font-black text-xs cursor-pointer ${playingKey === 'q' && playingLang === 'en' ? 'bg-sky-600 text-white border-sky-700' : 'bg-sky-50 border-sky-300 text-sky-900'}`}
+                                        >
+                                            {playingKey === 'q' && playingLang === 'en' ? <Square size={11} fill="currentColor" /> : <Play size={11} fill="currentColor" />} Play English
+                                        </button>
+                                    </div>
                                 </div>
                                 <p className="font-arabic text-2xl sm:text-3xl text-slate-900 text-right leading-[2.3]" dir="rtl">{result.quranRef.arabic}</p>
                                 {langView !== 'en' && <p className="font-nastaliq text-xl text-slate-800 text-right leading-[2.4]" dir="rtl">{result.quranRef.urdu}</p>}
@@ -259,7 +313,13 @@ export default function Chat() {
                         )}
 
                         {(result.hadithRefs || []).map((h, idx) => (
-                            <article key={idx} className="bg-white rounded-[2rem] p-6 border-4 border-white shadow-[0_8px_0_rgba(0,0,0,0.08)] space-y-3">
+                            <article
+                                id={`chat-card-h-${idx}`}
+                                key={idx}
+                                className={`bg-white rounded-[2rem] p-6 border-4 transition-all duration-300 shadow-[0_8px_0_rgba(0,0,0,0.08)] space-y-3 ${
+                                    playingKey === `h-${idx}` ? 'border-amber-500 ring-4 ring-amber-300 shadow-[0_0_24px_rgba(245,158,11,0.38)]' : 'border-white'
+                                }`}
+                            >
                                 <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b-2 border-slate-100">
                                     <div className="flex flex-wrap items-center gap-2">
                                         <span className="font-nastaliq text-base text-emerald-900 bg-emerald-100 px-3 py-0.5 rounded-full" dir="rtl">حدیث مبارکہ</span>
@@ -267,13 +327,24 @@ export default function Chat() {
                                             <Star size={12} /> {h.collection} #{h.number} ({h.grading})
                                         </span>
                                     </div>
-                                    <button
-                                        type="button"
-                                        onClick={() => handlePlaySequence(`h-${idx}`, h.arabic, h.urdu, h.english)}
-                                        className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-sky-50 border-2 border-sky-200 text-sky-900 font-black text-xs cursor-pointer"
-                                    >
-                                        {playingKey === `h-${idx}` ? <Square size={12} fill="currentColor" /> : <Play size={12} fill="currentColor" />} Play
-                                    </button>
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                        {h.urdu && (
+                                            <button
+                                                type="button"
+                                                onClick={() => handlePlaySequence(`h-${idx}`, 'ur', h.arabic, h.urdu, h.english)}
+                                                className={`inline-flex items-center gap-1 px-3 py-1 rounded-full border-2 font-black text-xs cursor-pointer ${playingKey === `h-${idx}` && playingLang === 'ur' ? 'bg-emerald-600 text-white border-emerald-700' : 'bg-emerald-50 border-emerald-300 text-emerald-900'}`}
+                                            >
+                                                {playingKey === `h-${idx}` && playingLang === 'ur' ? <Square size={11} fill="currentColor" /> : <Play size={11} fill="currentColor" />} Play Urdu
+                                            </button>
+                                        )}
+                                        <button
+                                            type="button"
+                                            onClick={() => handlePlaySequence(`h-${idx}`, 'en', h.arabic, h.urdu, h.english)}
+                                            className={`inline-flex items-center gap-1 px-3 py-1 rounded-full border-2 font-black text-xs cursor-pointer ${playingKey === `h-${idx}` && playingLang === 'en' ? 'bg-sky-600 text-white border-sky-700' : 'bg-sky-50 border-sky-300 text-sky-900'}`}
+                                        >
+                                            {playingKey === `h-${idx}` && playingLang === 'en' ? <Square size={11} fill="currentColor" /> : <Play size={11} fill="currentColor" />} Play English
+                                        </button>
+                                    </div>
                                 </div>
                                 {h.arabic && <p className="font-arabic text-2xl text-slate-900 text-right leading-[2.3]" dir="rtl">{h.arabic}</p>}
                                 {langView !== 'en' && h.urdu && <p className="font-nastaliq text-xl text-slate-800 text-right leading-[2.4]" dir="rtl">{h.urdu}</p>}

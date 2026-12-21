@@ -14,6 +14,10 @@ export interface ProphetTimelineStep {
     detailEnglish: string;
     detailUrdu: string;
     reference: string;
+    quranAyahArabic?: string;
+    quranAyahUrdu?: string;
+    quranAyahEnglish?: string;
+    quranAyahRef?: string;
 }
 
 export interface ProphetQuizQuestion {

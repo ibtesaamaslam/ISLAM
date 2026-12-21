@@ -54,7 +54,7 @@ export const GlobalProgressWidget: React.FC = () => {
             await c2.promise;
 
             // 3. English Translation
-            const c3 = playAiVoice('English translation: And say: My Lord, increase me in knowledge.', { lang: 'en-US' });
+            const c3 = playAiVoice('English translation: And say: My Lord, increase me in knowledge.', { lang: 'en-GB' });
             activeVoiceRef.current = c3;
             await c3.promise;
         } catch {

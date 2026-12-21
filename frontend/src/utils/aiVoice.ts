@@ -92,12 +92,18 @@ function cleanGrammarForSpeech(text: string, langCode: 'ar' | 'ur' | 'en'): stri
     }
     return base
         .replace(/ﷺ/g, ', peace be upon him, ')
-        .replace(/\(PBUH\)|\(SAW\)|\(S\.A\.W\.?\)|\bPBUH\b|\bSAW\b|\bS\.A\.W\.?\b/gi, ' peace be upon him ')
-        .replace(/\(RA\)|\(R\.A\.?\)|\bR\.A\.?\b/gi, ' may Allah be pleased with them ')
-        .replace(/\bRA\b/g, ' may Allah be pleased with them ')
-        .replace(/\(AS\)|\(A\.S\.?\)|\bA\.S\.?\b/gi, ' peace be upon him ')
-        .replace(/\bAS\b/g, ' peace be upon him ')
-        .replace(/\(SWT\)|\bSWT\b/gi, ' glorified and exalted is He ')
+        .replace(/\(PBUH\)|\(SAW\)|\(S\.A\.W\.?\)|\bPBUH\b|\bSAW\b|\bS\.A\.W\.?\b/gi, ', peace be upon him, ')
+        .replace(/\(RA\)|\(R\.A\.?\)|\bR\.A\.?\b/gi, ', may Allah be pleased with them, ')
+        .replace(/\bRA\b/g, ', may Allah be pleased with them, ')
+        .replace(/\(AS\)|\(A\.S\.?\)|\bA\.S\.?\b/gi, ', peace be upon him, ')
+        .replace(/\bAS\b/g, ', peace be upon him, ')
+        .replace(/\(SWT\)|\bSWT\b/gi, ', glorified and exalted is He, ')
+        .replace(/\bSurah\s+([A-Za-z'\-\s]+?)\s+(\d+):(\d+)(?:[–\-](\d+))?/gi, (_m, name, ch, v1, v2) =>
+            v2 ? `Surah ${name.trim()}, chapter ${ch}, verses ${v1} to ${v2}` : `Surah ${name.trim()}, chapter ${ch}, verse ${v1}`
+        )
+        .replace(/\b(\d+):(\d+)(?:[–\-](\d+))?\b/g, (_m, ch, v1, v2) =>
+            v2 ? `chapter ${ch}, verses ${v1} to ${v2}` : `chapter ${ch}, verse ${v1}`
+        )
         .replace(/\b(\d+)\s*BCE\b/gi, '$1 before the common era')
         .replace(/\b(\d+)\s*CE\b/gi, '$1 of the common era')
         .replace(/\b(\d+)\s*AH\b/gi, '$1 after Hijrah')

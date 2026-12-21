@@ -1361,7 +1361,7 @@ export const dailyDuas: DailyDua[] = [
     {
         id: 'dua_house_in_jannah_asiya',
         category: 'afterlife_jannah',
-        titleEnglish: 'Dua of Queen Asiya for a Palace in Paradise',
+        titleEnglish: 'Dua of Hazrat Asiya (RA) for a Palace in Paradise',
         titleUrdu: 'حضرت آسیہ علیہا السلام کی جنت میں محل کی دعا',
         occasionEnglish: 'Recite for unwavering steadfastness against oppression',
         occasionUrdu: 'ظلم کے مقابلے میں استقامت اور جنت میں قربِ الٰہی کے لیے پڑھیں',

@@ -35,6 +35,7 @@ export default function BookmarksPage() {
     const [ayahError, setAyahError] = useState('');
     const [ayahDetails, setAyahDetails] = useState<Record<string, FetchedAyah>>({});
     const [playingKey, setPlayingKey] = useState<string | null>(null);
+    const [playingLang, setPlayingLang] = useState<'ur' | 'en' | null>(null);
     const activeVoiceRef = useRef<VoicePlaybackController | null>(null);
     const playSessionRef = useRef(0);
 
@@ -43,6 +44,7 @@ export default function BookmarksPage() {
         if (activeVoiceRef.current) { try { activeVoiceRef.current.stop(); } catch {} activeVoiceRef.current = null; }
         stopCurrentAiVoice();
         setPlayingKey(null);
+        setPlayingLang(null);
     };
 
     useEffect(() => {
@@ -78,15 +80,26 @@ export default function BookmarksPage() {
         return () => { cancelled = true; };
     }, [quranBookmarks]);
 
-    const handlePlayTriple = async (key: string, arabic?: string, urdu?: string, english?: string) => {
-        if (playingKey === key) { stopVoice(); return; }
+    const handlePlayWithLang = async (key: string, mode: 'ur' | 'en', arabic?: string, urdu?: string, english?: string) => {
+        if (playingKey === key && playingLang === mode) { stopVoice(); return; }
         stopVoice();
         const session = playSessionRef.current;
         setPlayingKey(key);
+        setPlayingLang(mode);
+        window.setTimeout(() => {
+            document.getElementById(`bookmark-card-${key}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 60);
         const segments: Array<{ text: string; lang: string }> = [];
         if (arabic) segments.push({ text: arabic, lang: 'ar-SA' });
-        if (urdu) segments.push({ text: 'اردو ترجمہ: ' + urdu, lang: 'ur-PK' });
-        if (english) segments.push({ text: 'English translation: ' + english, lang: 'en-GB' });
+        if (mode === 'ur' && urdu) {
+            segments.push({ text: 'اردو ترجمہ: ' + urdu, lang: 'ur-PK' });
+        } else if (mode === 'en' && english) {
+            segments.push({ text: 'English translation: ' + english, lang: 'en-GB' });
+        } else if (urdu) {
+            segments.push({ text: 'اردو ترجمہ: ' + urdu, lang: 'ur-PK' });
+        } else if (english) {
+            segments.push({ text: english, lang: 'en-GB' });
+        }
         try {
             const ctrl = playAiVoiceSequence(segments);
             activeVoiceRef.current = ctrl;
@@ -94,6 +107,7 @@ export default function BookmarksPage() {
         } finally {
             if (playSessionRef.current === session) {
                 setPlayingKey(null);
+                setPlayingLang(null);
                 activeVoiceRef.current = null;
             }
         }
@@ -236,16 +250,27 @@ export default function BookmarksPage() {
                             const d = ayahDetails[ref];
                             const playing = playingKey === `a-${ref}`;
                             return (
-                                <article key={ref} className="bg-white rounded-[2rem] p-6 border-4 border-white shadow-[0_8px_0_rgba(0,0,0,0.08)] space-y-3">
-                                    <div className="flex items-center justify-between gap-2 pb-2 border-b-2 border-slate-100">
+                                <article
+                                    id={`bookmark-card-a-${ref}`}
+                                    key={ref}
+                                    className={`bg-white rounded-[2rem] p-6 border-4 transition-all duration-300 shadow-[0_8px_0_rgba(0,0,0,0.08)] space-y-3 ${
+                                        playing ? 'border-emerald-500 ring-4 ring-emerald-300 shadow-[0_0_24px_rgba(16,185,129,0.38)]' : 'border-white'
+                                    }`}
+                                >
+                                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b-2 border-slate-100">
                                         <span className="inline-flex items-center gap-1.5 text-xs font-black text-emerald-800 bg-emerald-100 px-3 py-1 rounded-full">
                                             <BookOpen size={13} /> {d ? `${d.surahName} (${ref})` : `Quran ${ref}`}
                                         </span>
-                                        <div className="flex items-center gap-2">
+                                        <div className="flex items-center gap-1.5 flex-wrap">
                                             {d && (
-                                                <button type="button" onClick={() => handlePlayTriple(`a-${ref}`, d.arabic, d.urdu, d.english)} className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-sky-50 border-2 border-sky-200 text-sky-900 font-black text-xs cursor-pointer">
-                                                    {playing ? <Square size={12} fill="currentColor" /> : <Play size={12} fill="currentColor" />} Play
-                                                </button>
+                                                <>
+                                                    <button type="button" onClick={() => handlePlayWithLang(`a-${ref}`, 'ur', d.arabic, d.urdu, d.english)} className={`inline-flex items-center gap-1 px-3 py-1 rounded-full border-2 font-black text-xs cursor-pointer ${playing && playingLang === 'ur' ? 'bg-emerald-600 text-white border-emerald-700' : 'bg-emerald-50 border-emerald-300 text-emerald-900'}`}>
+                                                        {playing && playingLang === 'ur' ? <Square size={11} fill="currentColor" /> : <Play size={11} fill="currentColor" />} Play Urdu
+                                                    </button>
+                                                    <button type="button" onClick={() => handlePlayWithLang(`a-${ref}`, 'en', d.arabic, d.urdu, d.english)} className={`inline-flex items-center gap-1 px-3 py-1 rounded-full border-2 font-black text-xs cursor-pointer ${playing && playingLang === 'en' ? 'bg-sky-600 text-white border-sky-700' : 'bg-sky-50 border-sky-300 text-sky-900'}`}>
+                                                        {playing && playingLang === 'en' ? <Square size={11} fill="currentColor" /> : <Play size={11} fill="currentColor" />} Play English
+                                                    </button>
+                                                </>
                                             )}
                                             <button type="button" onClick={() => toggleQuranBookmark(ref)} className="p-2 text-slate-400 hover:text-rose-600 cursor-pointer"><Trash2 size={16} /></button>
                                         </div>
@@ -293,14 +318,25 @@ export default function BookmarksPage() {
                             const full = hadithLibrary.find(h => h.id === item.id);
                             const playing = playingKey === `h-${item.id}`;
                             return (
-                                <article key={item.id} className="bg-white rounded-[2rem] p-6 border-4 border-white shadow-[0_8px_0_rgba(0,0,0,0.08)] space-y-3">
+                                <article
+                                    id={`bookmark-card-h-${item.id}`}
+                                    key={item.id}
+                                    className={`bg-white rounded-[2rem] p-6 border-4 transition-all duration-300 shadow-[0_8px_0_rgba(0,0,0,0.08)] space-y-3 ${
+                                        playing ? 'border-amber-500 ring-4 ring-amber-300 shadow-[0_0_24px_rgba(245,158,11,0.38)]' : 'border-white'
+                                    }`}
+                                >
                                     <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b-2 border-slate-100">
                                         <span className="inline-flex items-center gap-1.5 text-xs font-black text-amber-900 bg-amber-100 px-3 py-1 rounded-full">
                                             <Star size={12} /> {item.header} #{item.hadithNumber} · {item.topic}
                                         </span>
-                                        <div className="flex items-center gap-2">
-                                            <button type="button" onClick={() => handlePlayTriple(`h-${item.id}`, full?.arabic || item.arabicSnippet, full?.urdu, full?.english || item.englishSnippet)} className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-sky-50 border-2 border-sky-200 text-sky-900 font-black text-xs cursor-pointer">
-                                                {playing ? <Square size={12} fill="currentColor" /> : <Play size={12} fill="currentColor" />} Play
+                                        <div className="flex items-center gap-1.5 flex-wrap">
+                                            {full?.urdu && (
+                                                <button type="button" onClick={() => handlePlayWithLang(`h-${item.id}`, 'ur', full?.arabic || item.arabicSnippet, full?.urdu, full?.english || item.englishSnippet)} className={`inline-flex items-center gap-1 px-3 py-1 rounded-full border-2 font-black text-xs cursor-pointer ${playing && playingLang === 'ur' ? 'bg-emerald-600 text-white border-emerald-700' : 'bg-emerald-50 border-emerald-300 text-emerald-900'}`}>
+                                                    {playing && playingLang === 'ur' ? <Square size={11} fill="currentColor" /> : <Play size={11} fill="currentColor" />} Play Urdu
+                                                </button>
+                                            )}
+                                            <button type="button" onClick={() => handlePlayWithLang(`h-${item.id}`, 'en', full?.arabic || item.arabicSnippet, full?.urdu, full?.english || item.englishSnippet)} className={`inline-flex items-center gap-1 px-3 py-1 rounded-full border-2 font-black text-xs cursor-pointer ${playing && playingLang === 'en' ? 'bg-sky-600 text-white border-sky-700' : 'bg-sky-50 border-sky-300 text-sky-900'}`}>
+                                                {playing && playingLang === 'en' ? <Square size={11} fill="currentColor" /> : <Play size={11} fill="currentColor" />} Play English
                                             </button>
                                             <button type="button" onClick={() => toggleHadithBookmark(item)} className="p-2 text-slate-400 hover:text-rose-600 cursor-pointer"><Trash2 size={16} /></button>
                                         </div>
