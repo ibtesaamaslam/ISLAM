@@ -4,7 +4,7 @@ import { Bookmark, BookOpen, Star, Trash2, ArrowLeft, Plus, Play, Square, Clock,
 import { useGamification } from '../../contexts/GamificationContext';
 import surahListData from '../../data/surahList.json';
 import { hadithLibrary } from '../../data/hadithLibrary';
-import { playAiVoice, stopCurrentAiVoice, waitVoicePause, VoicePlaybackController } from '../../utils/aiVoice';
+import { playAiVoiceSequence, stopCurrentAiVoice, VoicePlaybackController } from '../../utils/aiVoice';
 
 interface FetchedAyah {
     ref: string;
@@ -83,11 +83,20 @@ export default function BookmarksPage() {
         stopVoice();
         const session = playSessionRef.current;
         setPlayingKey(key);
+        const segments: Array<{ text: string; lang: string }> = [];
+        if (arabic) segments.push({ text: arabic, lang: 'ar-SA' });
+        if (urdu) segments.push({ text: 'اردو ترجمہ: ' + urdu, lang: 'ur-PK' });
+        if (english) segments.push({ text: 'English translation: ' + english, lang: 'en-GB' });
         try {
-            if (arabic && playSessionRef.current === session) { const c1 = playAiVoice(arabic, { lang: 'ar-SA' }); activeVoiceRef.current = c1; await c1.promise; if (playSessionRef.current !== session) return; await waitVoicePause(380); }
-            if (urdu && playSessionRef.current === session) { const c2 = playAiVoice('اردو ترجمہ: ' + urdu, { lang: 'ur-PK' }); activeVoiceRef.current = c2; await c2.promise; if (playSessionRef.current !== session) return; await waitVoicePause(380); }
-            if (english && playSessionRef.current === session) { const c3 = playAiVoice('English translation: ' + english, { lang: 'en-GB' }); activeVoiceRef.current = c3; await c3.promise; }
-        } finally { if (playSessionRef.current === session) { setPlayingKey(null); activeVoiceRef.current = null; } }
+            const ctrl = playAiVoiceSequence(segments);
+            activeVoiceRef.current = ctrl;
+            await ctrl.promise;
+        } finally {
+            if (playSessionRef.current === session) {
+                setPlayingKey(null);
+                activeVoiceRef.current = null;
+            }
+        }
     };
 
     const filteredSurahs = surahListData.filter(s => {

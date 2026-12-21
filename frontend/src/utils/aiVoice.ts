@@ -158,18 +158,97 @@ function chunkTextBySentences(text: string, maxChunkLen = 1400): string[] {
     return chunks;
 }
 
-export function playAiVoice(text: string, options: PlayVoiceOptions = {}): VoicePlaybackController {
+export interface VoiceSequenceSegment {
+    text?: string;
+    lang: string;
+}
+
+export interface PlayVoiceSequenceOptions {
+    onSegmentStart?: (index: number, segment: VoiceSequenceSegment) => void;
+    onEnd?: () => void;
+    onError?: (err: any) => void;
+}
+
+interface TtsAudioPayload {
+    audioBase64: string;
+    mimeType: string;
+}
+
+const ttsAudioCache = new Map<string, TtsAudioPayload>();
+const MAX_TTS_CACHE_SIZE = 60;
+
+function setTtsCache(key: string, value: TtsAudioPayload): void {
+    if (ttsAudioCache.size >= MAX_TTS_CACHE_SIZE) {
+        const firstKey = ttsAudioCache.keys().next().value;
+        if (firstKey !== undefined) ttsAudioCache.delete(firstKey);
+    }
+    ttsAudioCache.set(key, value);
+}
+
+function fetchTtsPayload(chunk: string, langTag: string): Promise<TtsAudioPayload | null> {
+    const cacheKey = `${langTag}::${chunk}`;
+    const cached = ttsAudioCache.get(cacheKey);
+    if (cached) return Promise.resolve(cached);
+
+    return fetch('/api/tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: chunk, lang: langTag }),
+    })
+        .then(async (response) => {
+            if (!response.ok) return null;
+            const data = await response.json();
+            if (data && data.audioBase64) {
+                const payload: TtsAudioPayload = {
+                    audioBase64: data.audioBase64,
+                    mimeType: data.mimeType || 'audio/mpeg',
+                };
+                setTtsCache(cacheKey, payload);
+                return payload;
+            }
+            return null;
+        })
+        .catch(() => null);
+}
+
+interface PreparedChunk {
+    chunk: string;
+    langCode: 'ar' | 'ur' | 'en';
+    langTag: string;
+    segmentIndex: number;
+    isFirstInSegment: boolean;
+}
+
+export function playAiVoiceSequence(
+    segments: VoiceSequenceSegment[],
+    options: PlayVoiceSequenceOptions = {}
+): VoicePlaybackController {
     stopCurrentAiVoice();
     const mySessionId = ++activeVoiceSessionId;
     isCurrentPlaybackStopped = false;
 
     let isCancelled = false;
     let activeAudioEl: HTMLAudioElement | null = null;
-    const langCode = resolveLangCode(text || '', options.lang);
-    const speakable = cleanGrammarForSpeech(text || '', langCode);
-    const chunks = chunkTextBySentences(speakable, 1450);
-
     const isAborted = () => isCancelled || isCurrentPlaybackStopped || mySessionId !== activeVoiceSessionId;
+
+    const prepared: PreparedChunk[] = [];
+    segments.forEach((seg, segmentIndex) => {
+        if (!seg.text || !seg.text.trim()) return;
+        const langCode = resolveLangCode(seg.text, seg.lang);
+        const speakable = cleanGrammarForSpeech(seg.text, langCode);
+        if (!speakable) return;
+        const langTag = langCode === 'ar' ? 'ar-SA' : langCode === 'ur' ? 'ur-PK' : 'en-GB';
+        const chunks = chunkTextBySentences(speakable, 1450);
+        chunks.forEach((chunk, ci) => {
+            prepared.push({
+                chunk,
+                langCode,
+                langTag,
+                segmentIndex,
+                isFirstInSegment: ci === 0,
+            });
+        });
+    });
 
     const stop = () => {
         isCancelled = true;
@@ -188,80 +267,88 @@ export function playAiVoice(text: string, options: PlayVoiceOptions = {}): Voice
         }
     };
 
-    const playSingleChunk = async (chunk: string, isFirst: boolean): Promise<boolean> => {
-        if (isAborted()) return false;
-        const langTag = langCode === 'ar' ? 'ar-SA' : langCode === 'ur' ? 'ur-PK' : 'en-GB';
-
-        try {
-            const response = await fetch('/api/tts', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ text: chunk, lang: langTag }),
-            });
-
-            if (isAborted()) return false;
-
-            if (response.ok) {
-                const data = await response.json();
-                if (isAborted()) return false;
-
-                if (data && data.audioBase64) {
-                    const mime = data.mimeType || 'audio/mpeg';
-                    return await new Promise<boolean>((resolveChunk) => {
-                        if (isAborted()) {
-                            resolveChunk(false);
-                            return;
-                        }
-                        const audio = new Audio(`data:${mime};base64,${data.audioBase64}`);
-                        (audio as any).preservesPitch = true;
-                        (audio as any).mozPreservesPitch = true;
-                        (audio as any).webkitPreservesPitch = true;
-                        audio.playbackRate = 1.0;
-                        activeAudioEl = audio;
-                        currentActiveAudio = audio;
-
-                        audio.onplay = () => {
-                            if (isFirst && !isAborted()) options.onStart?.();
-                        };
-                        audio.onended = () => {
-                            if (currentActiveAudio === audio) currentActiveAudio = null;
-                            if (activeAudioEl === audio) activeAudioEl = null;
-                            resolveChunk(true);
-                        };
-                        audio.onerror = () => {
-                            if (currentActiveAudio === audio) currentActiveAudio = null;
-                            if (activeAudioEl === audio) activeAudioEl = null;
-                            resolveChunk(false);
-                        };
-
-                        audio.play().catch(() => {
-                            if (currentActiveAudio === audio) currentActiveAudio = null;
-                            if (activeAudioEl === audio) activeAudioEl = null;
-                            resolveChunk(false);
-                        });
-                    });
-                }
-            }
-        } catch {
-            return false;
-        }
-        return false;
-    };
-
     const promise = new Promise<void>(async (resolve) => {
-        if (!speakable || chunks.length === 0) {
+        if (prepared.length === 0) {
             if (!isAborted()) options.onEnd?.();
             resolve();
             return;
         }
 
-        for (let i = 0; i < chunks.length; i++) {
+        // Start fetching chunk 0 immediately and prefetch upcoming chunk(s) in parallel
+        // so switching from Arabic -> Urdu -> English starts instantly with zero delay.
+        const payloadPromises: Array<Promise<TtsAudioPayload | null> | undefined> = [];
+        const ensureFetch = (idx: number): Promise<TtsAudioPayload | null> => {
+            if (!payloadPromises[idx]) {
+                payloadPromises[idx] = fetchTtsPayload(prepared[idx].chunk, prepared[idx].langTag);
+            }
+            return payloadPromises[idx]!;
+        };
+
+        ensureFetch(0);
+        if (prepared.length > 1) ensureFetch(1);
+
+        for (let i = 0; i < prepared.length; i++) {
             if (isAborted()) break;
-            const ok = await playSingleChunk(chunks[i], i === 0);
+            const item = prepared[i];
+
+            // Prefetch next language/chunk while waiting for & playing the current chunk
+            if (i + 1 < prepared.length) ensureFetch(i + 1);
+            if (i + 2 < prepared.length) ensureFetch(i + 2);
+
+            const payload = await ensureFetch(i);
             if (isAborted()) break;
-            if (!ok) {
+
+            let playedOk = false;
+            if (payload) {
+                playedOk = await new Promise<boolean>((resolveChunk) => {
+                    if (isAborted()) {
+                        resolveChunk(false);
+                        return;
+                    }
+                    const audio = new Audio(`data:${payload.mimeType};base64,${payload.audioBase64}`);
+                    (audio as any).preservesPitch = true;
+                    (audio as any).mozPreservesPitch = true;
+                    (audio as any).webkitPreservesPitch = true;
+                    audio.playbackRate = 1.0;
+                    activeAudioEl = audio;
+                    currentActiveAudio = audio;
+
+                    audio.onplay = () => {
+                        if (item.isFirstInSegment && !isAborted()) {
+                            options.onSegmentStart?.(item.segmentIndex, segments[item.segmentIndex]);
+                        }
+                    };
+                    audio.onended = () => {
+                        if (currentActiveAudio === audio) currentActiveAudio = null;
+                        if (activeAudioEl === audio) activeAudioEl = null;
+                        resolveChunk(true);
+                    };
+                    audio.onerror = () => {
+                        if (currentActiveAudio === audio) currentActiveAudio = null;
+                        if (activeAudioEl === audio) activeAudioEl = null;
+                        resolveChunk(false);
+                    };
+
+                    audio.play().catch(() => {
+                        if (currentActiveAudio === audio) currentActiveAudio = null;
+                        if (activeAudioEl === audio) activeAudioEl = null;
+                        resolveChunk(false);
+                    });
+                });
+            }
+
+            if (isAborted()) break;
+            if (!playedOk) {
                 await new Promise<void>((resFallback) =>
-                    playBrowserFallback(chunks[i], langCode, i === 0 ? options : {}, resFallback, mySessionId)
+                    playBrowserFallback(
+                        item.chunk,
+                        item.langCode,
+                        item.isFirstInSegment
+                            ? { onStart: () => options.onSegmentStart?.(item.segmentIndex, segments[item.segmentIndex]) }
+                            : {},
+                        resFallback,
+                        mySessionId
+                    )
                 );
             }
         }
@@ -275,11 +362,16 @@ export function playAiVoice(text: string, options: PlayVoiceOptions = {}): Voice
     return { stop, promise };
 }
 
-export async function waitVoicePause(ms = 400): Promise<void> {
-    if (isCurrentPlaybackStopped) return;
-    const snap = activeVoiceSessionId;
-    await new Promise(resolve => setTimeout(resolve, ms));
-    if (snap !== activeVoiceSessionId) return;
+export function playAiVoice(text: string, options: PlayVoiceOptions = {}): VoicePlaybackController {
+    return playAiVoiceSequence([{ text, lang: options.lang || 'auto' }], {
+        onSegmentStart: () => options.onStart?.(),
+        onEnd: options.onEnd,
+        onError: options.onError,
+    });
+}
+
+export async function waitVoicePause(_ms = 0): Promise<void> {
+    return;
 }
 
 function playBrowserFallback(
@@ -351,7 +443,7 @@ function playBrowserFallback(
             };
             utter.onend = () => {
                 idx++;
-                setTimeout(speakNext, 160);
+                speakNext();
             };
             utter.onerror = () => {
                 idx++;

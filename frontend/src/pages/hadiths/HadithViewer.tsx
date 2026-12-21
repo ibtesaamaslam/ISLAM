@@ -24,7 +24,7 @@ import {
 } from '../../utils/hadithApi';
 import { useGamification } from '../../contexts/GamificationContext';
 import { useAudience } from '../../contexts/AudienceContext';
-import { playAiVoice, stopCurrentAiVoice, waitVoicePause, VoicePlaybackController } from '../../utils/aiVoice';
+import { playAiVoiceSequence, stopCurrentAiVoice, VoicePlaybackController } from '../../utils/aiVoice';
 import PlayExplainBar from '../../components/PlayExplainBar';
 
 const PAGE_SIZE = 15;
@@ -165,31 +165,25 @@ export default function HadithViewer() {
         onRecord();
         setPlayingId(id);
 
+        const segments: Array<{ text: string; lang: string; label: string }> = [];
+        if (arabic) segments.push({ text: arabic, lang: 'ar-SA', label: '1/3 Arabic (عربی)' });
+        if (urdu) segments.push({ text: 'اردو ترجمہ: ' + urdu, lang: 'ur-PK', label: '2/3 Urdu (اردو ترجمہ)' });
+        if (english) segments.push({ text: 'English translation: ' + english, lang: 'en-GB', label: '3/3 English' });
+
         try {
-            if (arabic && playSessionRef.current === session) {
-                setSpeakingStep('1/3 Arabic (عربی)');
-                const c1 = playAiVoice(arabic, { lang: 'ar-SA' });
-                activeControllerRef.current = c1;
-                await c1.promise;
-                if (playSessionRef.current !== session) return;
-                await waitVoicePause(380);
-                if (playSessionRef.current !== session) return;
-            }
-            if (urdu && playSessionRef.current === session) {
-                setSpeakingStep('2/3 Urdu (اردو ترجمہ)');
-                const c2 = playAiVoice('اردو ترجمہ: ' + urdu, { lang: 'ur-PK' });
-                activeControllerRef.current = c2;
-                await c2.promise;
-                if (playSessionRef.current !== session) return;
-                await waitVoicePause(380);
-                if (playSessionRef.current !== session) return;
-            }
-            if (english && playSessionRef.current === session) {
-                setSpeakingStep('3/3 English');
-                const c3 = playAiVoice('English translation: ' + english, { lang: 'en-GB' });
-                activeControllerRef.current = c3;
-                await c3.promise;
-            }
+            if (segments.length > 0) setSpeakingStep(segments[0].label);
+            const ctrl = playAiVoiceSequence(
+                segments.map(s => ({ text: s.text, lang: s.lang })),
+                {
+                    onSegmentStart: (idx) => {
+                        if (playSessionRef.current === session && segments[idx]) {
+                            setSpeakingStep(segments[idx].label);
+                        }
+                    },
+                }
+            );
+            activeControllerRef.current = ctrl;
+            await ctrl.promise;
         } finally {
             if (playSessionRef.current === session) {
                 setPlayingId(null);

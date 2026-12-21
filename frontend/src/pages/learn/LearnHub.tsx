@@ -13,7 +13,7 @@ import { MORALS_LIFE_TOPICS, MORALS_LIFE_CATEGORIES } from '../../data/moralsWay
 import { WAY_OF_LIFE_ROUTINES } from '../../data/learningModulesData';
 import { useAudience } from '../../contexts/AudienceContext';
 import { useGamification } from '../../contexts/GamificationContext';
-import { playAiVoice, stopCurrentAiVoice, waitVoicePause, VoicePlaybackController } from '../../utils/aiVoice';
+import { playAiVoiceSequence, stopCurrentAiVoice, VoicePlaybackController } from '../../utils/aiVoice';
 
 type LearnTab = 'seerah' | 'fiqh' | 'morals' | 'sunnah' | 'quizzes';
 
@@ -199,29 +199,14 @@ export default function LearnHub() {
         }
         const session = playSessionRef.current;
         setPlayingId(id);
+        const segments: Array<{ text: string; lang: string }> = [];
+        if (arabic) segments.push({ text: arabic, lang: 'ar-SA' });
+        if (urdu) segments.push({ text: urdu, lang: 'ur-PK' });
+        if (english) segments.push({ text: english, lang: 'en-GB' });
         try {
-            // 1. Arabic label / verse first
-            if (arabic && playSessionRef.current === session) {
-                const c1 = playAiVoice(arabic, { lang: 'ar-SA' });
-                activeVoiceRef.current = c1;
-                await c1.promise;
-                if (playSessionRef.current !== session) return;
-                await waitVoicePause(360);
-            }
-            // 2. Urdu heading + full Urdu narrative second
-            if (urdu && playSessionRef.current === session) {
-                const c2 = playAiVoice(urdu, { lang: 'ur-PK' });
-                activeVoiceRef.current = c2;
-                await c2.promise;
-                if (playSessionRef.current !== session) return;
-                await waitVoicePause(380);
-            }
-            // 3. English heading + full English narrative third
-            if (english && playSessionRef.current === session) {
-                const c3 = playAiVoice(english, { lang: 'en-GB' });
-                activeVoiceRef.current = c3;
-                await c3.promise;
-            }
+            const ctrl = playAiVoiceSequence(segments);
+            activeVoiceRef.current = ctrl;
+            await ctrl.promise;
         } finally {
             if (playSessionRef.current === session) {
                 setPlayingId(null);
@@ -632,8 +617,8 @@ export default function LearnHub() {
                                                     key={sh.id}
                                                     className="bg-white rounded-[2rem] p-6 border-4 border-white shadow-[0_8px_0_rgba(0,0,0,0.08)] space-y-3"
                                                 >
-                                                    <div className="flex flex-wrap items-start justify-between gap-2">
-                                                        <div className="space-y-1 flex-1 min-w-[220px]">
+                                                    <div className="space-y-2">
+                                                        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
                                                             <div className="flex flex-wrap items-center gap-2">
                                                                 <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase ${SEERAH_BADGE_STYLES[sh.category] || 'bg-slate-100 text-slate-700'}`}>
                                                                     {sh.category === 'Battle' && <Swords size={11} className="inline mr-1 -mt-0.5" />}
@@ -646,18 +631,57 @@ export default function LearnHub() {
                                                                     </span>
                                                                 )}
                                                             </div>
-                                                            {seerahLang !== 'ur' && (
-                                                                <h3 className="text-xl sm:text-2xl font-black text-slate-900">{sh.title}</h3>
-                                                            )}
-                                                            {seerahLang !== 'en' && shUr && (
-                                                                <h3 className="font-nastaliq text-xl sm:text-2xl text-emerald-950 text-right leading-[2.1] pt-0.5" dir="rtl">
-                                                                    {shUr.title}
-                                                                </h3>
-                                                            )}
+                                                            <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handlePlayText(sh.id, sh.arabicLabel, urduSpeech, englishSpeech, {
+                                                                        tab: 'seerah',
+                                                                        title: sh.title,
+                                                                        sectionLabel: era.shortLabel,
+                                                                        eraId: era.id,
+                                                                        snippet: enText.slice(0, 120),
+                                                                    })}
+                                                                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-sky-50 border-2 border-sky-200 text-sky-900 font-black text-xs cursor-pointer"
+                                                                >
+                                                                    {isPlaying ? <Square size={12} fill="currentColor" /> : <Play size={12} fill="currentColor" />}
+                                                                    <span>{isPlaying ? 'Stop' : 'Play'}</span>
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => {
+                                                                        markLessonCompleted(sh.id);
+                                                                        setLastReadLearn({
+                                                                            id: sh.id,
+                                                                            tab: 'seerah',
+                                                                            title: sh.title,
+                                                                            sectionLabel: era.shortLabel,
+                                                                            eraId: era.id,
+                                                                            snippet: enText.slice(0, 120),
+                                                                        });
+                                                                    }}
+                                                                    className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-black border-2 cursor-pointer ${
+                                                                        done ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200'
+                                                                    }`}
+                                                                >
+                                                                    <CheckCircle2 size={13} /> {done ? 'Read' : 'Mark Read'}
+                                                                </button>
+                                                            </div>
                                                         </div>
-                                                        <span className="font-arabic text-xl sm:text-2xl text-emerald-700 shrink-0" dir="rtl">
-                                                            {sh.arabicLabel}
-                                                        </span>
+                                                        <div className="flex flex-wrap items-start justify-between gap-2">
+                                                            <div className="space-y-1 flex-1 min-w-[220px]">
+                                                                {seerahLang !== 'ur' && (
+                                                                    <h3 className="text-xl sm:text-2xl font-black text-slate-900">{sh.title}</h3>
+                                                                )}
+                                                                {seerahLang !== 'en' && shUr && (
+                                                                    <h3 className="font-nastaliq text-xl sm:text-2xl text-emerald-950 text-right leading-[2.1] pt-0.5" dir="rtl">
+                                                                        {shUr.title}
+                                                                    </h3>
+                                                                )}
+                                                            </div>
+                                                            <span className="font-arabic text-xl sm:text-2xl text-emerald-700 shrink-0" dir="rtl">
+                                                                {sh.arabicLabel}
+                                                            </span>
+                                                        </div>
                                                     </div>
 
                                                     {seerahLang !== 'ur' && (
@@ -739,41 +763,6 @@ export default function LearnHub() {
 
                                                     <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t-2 border-slate-100">
                                                         <span className="text-xs font-bold text-slate-500">{sh.reference}</span>
-                                                        <div className="flex flex-wrap items-center gap-2">
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => handlePlayText(sh.id, sh.arabicLabel, urduSpeech, englishSpeech, {
-                                                                    tab: 'seerah',
-                                                                    title: sh.title,
-                                                                    sectionLabel: era.shortLabel,
-                                                                    eraId: era.id,
-                                                                    snippet: enText.slice(0, 120),
-                                                                })}
-                                                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-sky-50 border-2 border-sky-200 text-sky-900 font-black text-xs cursor-pointer"
-                                                            >
-                                                                {isPlaying ? <Square size={12} fill="currentColor" /> : <Play size={12} fill="currentColor" />}
-                                                                <span>{isPlaying ? 'Stop' : 'Play'}</span>
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => {
-                                                                    markLessonCompleted(sh.id);
-                                                                    setLastReadLearn({
-                                                                        id: sh.id,
-                                                                        tab: 'seerah',
-                                                                        title: sh.title,
-                                                                        sectionLabel: era.shortLabel,
-                                                                        eraId: era.id,
-                                                                        snippet: enText.slice(0, 120),
-                                                                    });
-                                                                }}
-                                                                className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-black border-2 cursor-pointer ${
-                                                                    done ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200'
-                                                                }`}
-                                                            >
-                                                                <CheckCircle2 size={13} /> {done ? 'Read' : 'Mark Read'}
-                                                            </button>
-                                                        </div>
                                                     </div>
                                                 </article>
                                             );
@@ -900,9 +889,42 @@ export default function LearnHub() {
                                                                             <BookOpen size={17} className="text-sky-600 shrink-0" />
                                                                             {sub.heading}
                                                                         </h3>
-                                                                        {sub.arabicSub && (
-                                                                            <span className="font-arabic text-lg text-emerald-700" dir="rtl">{sub.arabicSub}</span>
-                                                                        )}
+                                                                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                                                            {sub.arabicSub && (
+                                                                                <span className="font-arabic text-lg text-emerald-700" dir="rtl">{sub.arabicSub}</span>
+                                                                            )}
+                                                                            <button
+                                                                                type="button"
+                                                                                onClick={() => handlePlayText(sub.id, sub.arabicSub, undefined, `${sub.heading}. ${isKids ? sub.kidsNote : sub.adultDetail} ${sub.bulletPoints.join('. ')}`, {
+                                                                                    tab: 'fiqh',
+                                                                                    title: sub.heading,
+                                                                                    sectionLabel: `Fiqh · ${chapter.title}`,
+                                                                                    snippet: sub.adultDetail.slice(0, 120),
+                                                                                })}
+                                                                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-sky-50 border-2 border-sky-200 text-sky-900 font-black text-xs cursor-pointer"
+                                                                            >
+                                                                                {isPlaying ? <Square size={12} fill="currentColor" /> : <Play size={12} fill="currentColor" />}
+                                                                                <span>{isPlaying ? 'Stop' : 'Play'}</span>
+                                                                            </button>
+                                                                            <button
+                                                                                type="button"
+                                                                                onClick={() => {
+                                                                                    markLessonCompleted(sub.id);
+                                                                                    setLastReadLearn({
+                                                                                        id: sub.id,
+                                                                                        tab: 'fiqh',
+                                                                                        title: sub.heading,
+                                                                                        sectionLabel: `Fiqh · ${chapter.title}`,
+                                                                                        snippet: sub.adultDetail.slice(0, 120),
+                                                                                    });
+                                                                                }}
+                                                                                className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-black border-2 cursor-pointer ${
+                                                                                    done ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200'
+                                                                                }`}
+                                                                            >
+                                                                                <CheckCircle2 size={13} /> {done ? 'Read' : 'Mark Read'}
+                                                                            </button>
+                                                                        </div>
                                                                     </div>
                                                                     <p className="text-sm font-bold text-slate-700 leading-relaxed">
                                                                         {isKids ? sub.kidsNote : sub.adultDetail}
@@ -931,40 +953,6 @@ export default function LearnHub() {
                                                                             ))}
                                                                         </div>
                                                                     )}
-
-                                                                    <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
-                                                                        <button
-                                                                            type="button"
-                                                                            onClick={() => handlePlayText(sub.id, sub.arabicSub, undefined, `${sub.heading}. ${isKids ? sub.kidsNote : sub.adultDetail} ${sub.bulletPoints.join('. ')}`, {
-                                                                                tab: 'fiqh',
-                                                                                title: sub.heading,
-                                                                                sectionLabel: `Fiqh · ${chapter.title}`,
-                                                                                snippet: sub.adultDetail.slice(0, 120),
-                                                                            })}
-                                                                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-sky-50 border-2 border-sky-200 text-sky-900 font-black text-xs cursor-pointer"
-                                                                        >
-                                                                            {isPlaying ? <Square size={12} fill="currentColor" /> : <Play size={12} fill="currentColor" />}
-                                                                            <span>{isPlaying ? 'Stop' : 'Play'}</span>
-                                                                        </button>
-                                                                        <button
-                                                                            type="button"
-                                                                            onClick={() => {
-                                                                                markLessonCompleted(sub.id);
-                                                                                setLastReadLearn({
-                                                                                    id: sub.id,
-                                                                                    tab: 'fiqh',
-                                                                                    title: sub.heading,
-                                                                                    sectionLabel: `Fiqh · ${chapter.title}`,
-                                                                                    snippet: sub.adultDetail.slice(0, 120),
-                                                                                });
-                                                                            }}
-                                                                            className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-black border-2 cursor-pointer ${
-                                                                                done ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200'
-                                                                            }`}
-                                                                        >
-                                                                            <CheckCircle2 size={13} /> {done ? 'Read' : 'Mark Read'}
-                                                                        </button>
-                                                                    </div>
                                                                 </div>
                                                             );
                                                         })}
@@ -1048,13 +1036,48 @@ export default function LearnHub() {
                                         className="bg-white rounded-[2rem] p-6 border-4 border-white shadow-[0_8px_0_rgba(0,0,0,0.08)] flex flex-col justify-between gap-4"
                                     >
                                         <div className="space-y-3">
-                                            <div className="flex flex-wrap items-center justify-between gap-2">
-                                                <span className="px-3 py-1 rounded-full bg-purple-100 text-purple-900 font-black text-[11px] uppercase">
-                                                    {topic.category}
-                                                </span>
-                                                <span className="font-nastaliq text-base text-emerald-900 bg-emerald-100 px-3 py-0.5 rounded-full" dir="rtl">
-                                                    حدیث مبارکہ
-                                                </span>
+                                            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    <span className="px-3 py-1 rounded-full bg-purple-100 text-purple-900 font-black text-[11px] uppercase">
+                                                        {topic.category}
+                                                    </span>
+                                                    <span className="font-nastaliq text-base text-emerald-900 bg-emerald-100 px-3 py-0.5 rounded-full" dir="rtl">
+                                                        حدیث مبارکہ
+                                                    </span>
+                                                </div>
+                                                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handlePlayText(topic.id, topic.arabicConcept, topic.urduSummary, `${topic.title}. ${isKids ? topic.kidsGuide : topic.adultGuide}`, {
+                                                            tab: 'morals',
+                                                            title: topic.title,
+                                                            sectionLabel: topic.category,
+                                                            snippet: topic.adultGuide.slice(0, 120),
+                                                        })}
+                                                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-sky-50 border-2 border-sky-200 text-sky-900 font-black text-xs cursor-pointer"
+                                                    >
+                                                        {isPlaying ? <Square size={12} fill="currentColor" /> : <Play size={12} fill="currentColor" />}
+                                                        <span>{isPlaying ? 'Stop' : 'Play'}</span>
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            markLessonCompleted(topic.id);
+                                                            setLastReadLearn({
+                                                                id: topic.id,
+                                                                tab: 'morals',
+                                                                title: topic.title,
+                                                                sectionLabel: topic.category,
+                                                                snippet: topic.adultGuide.slice(0, 120),
+                                                            });
+                                                        }}
+                                                        className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-black border-2 cursor-pointer ${
+                                                            done ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200'
+                                                        }`}
+                                                    >
+                                                        <CheckCircle2 size={13} /> {done ? 'Done' : 'Read'}
+                                                    </button>
+                                                </div>
                                             </div>
                                             <h2 className="text-xl font-black text-slate-900 leading-snug">{topic.title}</h2>
                                             <p className="font-arabic text-2xl text-emerald-800 text-right leading-[2.1]" dir="rtl">
@@ -1094,46 +1117,13 @@ export default function LearnHub() {
                                         </div>
 
                                         <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t-2 border-slate-100">
-                                            <div className="flex flex-wrap items-center gap-1.5">
-                                                <button
-                                                    type="button"
-                                                    onClick={() => handlePlayText(topic.id, topic.arabicConcept, topic.urduSummary, `${topic.title}. ${isKids ? topic.kidsGuide : topic.adultGuide}`, {
-                                                        tab: 'morals',
-                                                        title: topic.title,
-                                                        sectionLabel: topic.category,
-                                                        snippet: topic.adultGuide.slice(0, 120),
-                                                    })}
-                                                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-sky-50 border-2 border-sky-200 text-sky-900 font-black text-xs cursor-pointer"
-                                                >
-                                                    {isPlaying ? <Square size={12} fill="currentColor" /> : <Play size={12} fill="currentColor" />}
-                                                    <span>{isPlaying ? 'Stop' : 'Play'}</span>
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => {
-                                                        markLessonCompleted(topic.id);
-                                                        setLastReadLearn({
-                                                            id: topic.id,
-                                                            tab: 'morals',
-                                                            title: topic.title,
-                                                            sectionLabel: topic.category,
-                                                            snippet: topic.adultGuide.slice(0, 120),
-                                                        });
-                                                    }}
-                                                    className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-black border-2 cursor-pointer ${
-                                                        done ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200'
-                                                    }`}
-                                                >
-                                                    <CheckCircle2 size={13} /> {done ? 'Done' : 'Read'}
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => openQuiz(topicQuiz)}
-                                                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-amber-400 text-slate-900 font-black text-xs cursor-pointer"
-                                                >
-                                                    <HelpCircle size={12} /> {tQuizRec ? `${tQuizRec.bestScore}/${tQuizRec.total}` : 'Quiz'}
-                                                </button>
-                                            </div>
+                                            <button
+                                                type="button"
+                                                onClick={() => openQuiz(topicQuiz)}
+                                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-amber-400 text-slate-900 font-black text-xs cursor-pointer"
+                                            >
+                                                <HelpCircle size={12} /> {tQuizRec ? `${tQuizRec.bestScore}/${tQuizRec.total}` : 'Quiz'}
+                                            </button>
                                             <Link
                                                 to={`/chat?q=${encodeURIComponent(topic.askPrompt)}`}
                                                 className="text-xs font-black text-amber-700 hover:underline"
@@ -1171,12 +1161,47 @@ export default function LearnHub() {
                             const isPlaying = playingId === r.id;
                             return (
                                 <article id={`learn-card-${r.id}`} key={r.id} className="bg-white rounded-[2rem] p-6 border-4 border-white shadow-[0_8px_0_rgba(0,0,0,0.08)] space-y-3">
-                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div className="flex flex-wrap items-start justify-between gap-2 pb-2 border-b border-slate-100">
                                         <div>
-                                            <span className="text-xs font-black uppercase text-amber-700">{r.timeSlot}</span>
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <span className="text-xs font-black uppercase text-amber-700">{r.timeSlot}</span>
+                                                <span className="text-xs font-bold text-slate-500">· {r.source}</span>
+                                            </div>
                                             <h2 className="text-2xl font-black text-slate-900">{r.title}</h2>
                                         </div>
-                                        <span className="text-xs font-bold text-slate-500">{r.source}</span>
+                                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                            <button
+                                                type="button"
+                                                onClick={() => handlePlayText(r.id, r.arabicDua, r.urduMeaning, r.englishMeaning, {
+                                                    tab: 'sunnah',
+                                                    title: r.title,
+                                                    sectionLabel: 'Daily Sunnah',
+                                                    snippet: r.englishMeaning.slice(0, 120),
+                                                })}
+                                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-sky-50 border-2 border-sky-200 text-sky-900 font-black text-xs cursor-pointer"
+                                            >
+                                                {isPlaying ? <Square size={12} fill="currentColor" /> : <Play size={12} fill="currentColor" />}
+                                                <span>{isPlaying ? 'Stop' : 'Play'}</span>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    markLessonCompleted(r.id);
+                                                    setLastReadLearn({
+                                                        id: r.id,
+                                                        tab: 'sunnah',
+                                                        title: r.title,
+                                                        sectionLabel: 'Daily Sunnah',
+                                                        snippet: r.englishMeaning.slice(0, 120),
+                                                    });
+                                                }}
+                                                className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-black border-2 cursor-pointer ${
+                                                    done ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200'
+                                                }`}
+                                            >
+                                                <CheckCircle2 size={13} /> {done ? 'Practiced' : 'Mark Read'}
+                                            </button>
+                                        </div>
                                     </div>
                                     <p className="font-arabic text-2xl sm:text-3xl text-slate-900 text-right leading-[2.2]" dir="rtl">{r.arabicDua}</p>
                                     <p className="font-nastaliq text-xl text-slate-800 text-right leading-[2.3]" dir="rtl">{r.urduMeaning}</p>
@@ -1184,39 +1209,6 @@ export default function LearnHub() {
                                     <p className="text-sm font-bold text-slate-800 bg-emerald-50 p-3.5 rounded-2xl border border-emerald-200">
                                         {isKids ? r.kidsSteps : r.adultNotes}
                                     </p>
-                                    <div className="flex justify-end gap-2">
-                                        <button
-                                            type="button"
-                                            onClick={() => handlePlayText(r.id, r.arabicDua, r.urduMeaning, r.englishMeaning, {
-                                                tab: 'sunnah',
-                                                title: r.title,
-                                                sectionLabel: 'Daily Sunnah',
-                                                snippet: r.englishMeaning.slice(0, 120),
-                                            })}
-                                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-sky-50 border-2 border-sky-200 text-sky-900 font-black text-xs cursor-pointer"
-                                        >
-                                            {isPlaying ? <Square size={12} fill="currentColor" /> : <Play size={12} fill="currentColor" />}
-                                            <span>{isPlaying ? 'Stop' : 'Play'}</span>
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                markLessonCompleted(r.id);
-                                                setLastReadLearn({
-                                                    id: r.id,
-                                                    tab: 'sunnah',
-                                                    title: r.title,
-                                                    sectionLabel: 'Daily Sunnah',
-                                                    snippet: r.englishMeaning.slice(0, 120),
-                                                });
-                                            }}
-                                            className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-black border-2 cursor-pointer ${
-                                                done ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200'
-                                            }`}
-                                        >
-                                            <CheckCircle2 size={13} /> {done ? 'Practiced' : 'Mark Read'}
-                                        </button>
-                                    </div>
                                 </article>
                             );
                         })}

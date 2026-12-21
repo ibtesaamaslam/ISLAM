@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import { useAudience } from '../contexts/AudienceContext';
 import { useGamification } from '../contexts/GamificationContext';
-import { playAiVoice, stopCurrentAiVoice, waitVoicePause, VoicePlaybackController } from '../utils/aiVoice';
+import { playAiVoiceSequence, stopCurrentAiVoice, VoicePlaybackController } from '../utils/aiVoice';
 
 interface StructuredAnswer {
     topic: string;
@@ -107,24 +107,14 @@ export default function Chat() {
         }
         stopVoice();
         setPlayingKey(key);
+        const segments: Array<{ text: string; lang: string }> = [];
+        if (arabic) segments.push({ text: arabic, lang: 'ar-SA' });
+        if (urdu) segments.push({ text: 'اردو ترجمہ: ' + urdu, lang: 'ur-PK' });
+        if (english) segments.push({ text: english, lang: 'en-GB' });
         try {
-            if (arabic) {
-                const c1 = playAiVoice(arabic, { lang: 'ar-SA' });
-                activeVoiceRef.current = c1;
-                await c1.promise;
-                await waitVoicePause(380);
-            }
-            if (urdu) {
-                const c2 = playAiVoice('اردو ترجمہ: ' + urdu, { lang: 'ur-PK' });
-                activeVoiceRef.current = c2;
-                await c2.promise;
-                await waitVoicePause(380);
-            }
-            if (english) {
-                const c3 = playAiVoice(english, { lang: 'en-GB' });
-                activeVoiceRef.current = c3;
-                await c3.promise;
-            }
+            const ctrl = playAiVoiceSequence(segments);
+            activeVoiceRef.current = ctrl;
+            await ctrl.promise;
         } finally {
             setPlayingKey(null);
             activeVoiceRef.current = null;

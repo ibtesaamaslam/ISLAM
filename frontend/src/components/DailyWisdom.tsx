@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ChevronLeft, ChevronRight, Sun } from 'lucide-react';
 import { dailyWisdomList, getTodayWisdom, DailyWisdomItem } from '../data/dailyWisdomData';
-import { playAiVoice, stopCurrentAiVoice, waitVoicePause, VoicePlaybackController } from '../utils/aiVoice';
+import { playAiVoiceSequence, stopCurrentAiVoice, VoicePlaybackController } from '../utils/aiVoice';
 import PlayExplainBar from './PlayExplainBar';
 
 export const DailyWisdom: React.FC = () => {
@@ -43,23 +43,13 @@ export const DailyWisdom: React.FC = () => {
         const session = playSessionRef.current;
         setIsPlaying(true);
         try {
-            const c1 = playAiVoice(currentItem.arabic, { lang: 'ar-SA' });
-            activeControllerRef.current = c1;
-            await c1.promise;
-            if (playSessionRef.current !== session) return;
-            await waitVoicePause(380);
-            if (playSessionRef.current !== session) return;
-
-            const c2 = playAiVoice('اردو ترجمہ: ' + currentItem.urdu, { lang: 'ur-PK' });
-            activeControllerRef.current = c2;
-            await c2.promise;
-            if (playSessionRef.current !== session) return;
-            await waitVoicePause(380);
-            if (playSessionRef.current !== session) return;
-
-            const c3 = playAiVoice('English translation: ' + currentItem.english, { lang: 'en-GB' });
-            activeControllerRef.current = c3;
-            await c3.promise;
+            const ctrl = playAiVoiceSequence([
+                { text: currentItem.arabic, lang: 'ar-SA' },
+                { text: 'اردو ترجمہ: ' + currentItem.urdu, lang: 'ur-PK' },
+                { text: 'English translation: ' + currentItem.english, lang: 'en-GB' },
+            ]);
+            activeControllerRef.current = ctrl;
+            await ctrl.promise;
         } finally {
             if (playSessionRef.current === session) {
                 setIsPlaying(false);

@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { useGamification } from '../../contexts/GamificationContext';
 import { dailyDuas, duaCategories, DailyDua } from '../../data/dailyDuasData';
-import { playAiVoice, stopCurrentAiVoice, VoicePlaybackController } from '../../utils/aiVoice';
+import { playAiVoice, playAiVoiceSequence, stopCurrentAiVoice, VoicePlaybackController } from '../../utils/aiVoice';
 import PlayExplainBar from '../../components/PlayExplainBar';
 
 export default function DailyDuas() {
@@ -121,33 +121,16 @@ export default function DailyDuas() {
         setSpeakingTrack({ id: dua.id, type: 'full' });
 
         try {
-            // 1. Recite Arabic Dua
-            const ctrl1 = playAiVoice(dua.arabic, {
-                lang: 'ar-SA',
-                onError: () => stopVoice()
-            });
-            activeVoiceRef.current = ctrl1;
-            await ctrl1.promise;
-
-            if (activeDuaIdRef.current !== dua.id) return;
-
-            // 2. Speak Urdu translation naturally
-            const ctrl2 = playAiVoice(`اردو ترجمہ: ${dua.urduTranslation}`, {
-                lang: 'ur-PK',
-                onError: () => stopVoice()
-            });
-            activeVoiceRef.current = ctrl2;
-            await ctrl2.promise;
-
-            if (activeDuaIdRef.current !== dua.id) return;
-
-            // 3. Speak English translation
-            const ctrl3 = playAiVoice(`English translation: ${dua.englishTranslation}`, {
-                lang: 'en-US',
-                onError: () => stopVoice()
-            });
-            activeVoiceRef.current = ctrl3;
-            await ctrl3.promise;
+            const ctrl = playAiVoiceSequence(
+                [
+                    { text: dua.arabic, lang: 'ar-SA' },
+                    { text: `اردو ترجمہ: ${dua.urduTranslation}`, lang: 'ur-PK' },
+                    { text: `English translation: ${dua.englishTranslation}`, lang: 'en-GB' },
+                ],
+                { onError: () => stopVoice() }
+            );
+            activeVoiceRef.current = ctrl;
+            await ctrl.promise;
         } catch {
             stopVoice();
         } finally {
