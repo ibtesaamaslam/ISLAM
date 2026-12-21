@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import {
     ArrowLeft, CheckCircle2, Smile, GraduationCap, Play, Square,
     RotateCcw, ChevronDown, ChevronUp, Award, Search, MessageCircle,
-    HelpCircle, X, BookOpen, Shield, Swords, Sparkles
+    HelpCircle, X, BookOpen, Shield, Swords, Sparkles, Clock
 } from 'lucide-react';
 import { SEERAH_ERAS, QuizItem } from '../../data/seerahExpandedData';
 import { SEERAH_ERAS_URDU, SEERAH_SUB_URDU } from '../../data/seerahUrduMap';
@@ -75,6 +75,8 @@ export default function LearnHub() {
         quizRecords,
         recordQuizResult,
         islamicIQ,
+        lastReadLearn,
+        setLastReadLearn,
     } = useGamification();
 
     // Seerah filters
@@ -117,7 +119,12 @@ export default function LearnHub() {
     };
 
     useEffect(() => {
-        return () => stopVoice();
+        const handleGlobalStop = () => stopVoice();
+        window.addEventListener('app:stop_all_audio', handleGlobalStop);
+        return () => {
+            window.removeEventListener('app:stop_all_audio', handleGlobalStop);
+            stopVoice();
+        };
     }, []);
 
     const switchTab = (tab: LearnTab) => {
@@ -126,12 +133,70 @@ export default function LearnHub() {
         setSearchParams({ tab });
     };
 
-    const handlePlayText = async (id: string, arabic?: string, urdu?: string, english?: string) => {
+    const resumeToLearnItem = (target: { id: string; tab: 'seerah' | 'fiqh' | 'morals' | 'sunnah'; eraId?: string }) => {
+        stopVoice();
+        setActiveTab(target.tab);
+        if (target.tab === 'seerah') {
+            setSeerahQuery('');
+            setSelectedEraId(target.eraId || 'all');
+        } else if (target.tab === 'fiqh') {
+            setFiqhQuery('');
+            const ownerChapter = FIQH_CHAPTERS.find(ch => ch.subHeadings.some(s => s.id === target.id));
+            if (ownerChapter) setExpandedFiqh(ownerChapter.id);
+        } else if (target.tab === 'morals') {
+            setMoralsQuery('');
+            setMoralsCategory('All');
+            setExpandedMoralId(target.id);
+        }
+        window.setTimeout(() => {
+            const el = document.getElementById(`learn-card-${target.id}`);
+            if (el) {
+                el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }, 180);
+    };
+
+    useEffect(() => {
+        const resumeId = searchParams.get('resume');
+        if (!resumeId) return;
+        for (const era of SEERAH_ERAS) {
+            if (era.subHeadings.some(sh => sh.id === resumeId)) {
+                resumeToLearnItem({ id: resumeId, tab: 'seerah', eraId: era.id });
+                return;
+            }
+        }
+        for (const ch of FIQH_CHAPTERS) {
+            if (ch.subHeadings.some(s => s.id === resumeId)) {
+                resumeToLearnItem({ id: resumeId, tab: 'fiqh' });
+                return;
+            }
+        }
+        if (MORALS_LIFE_TOPICS.some(t => t.id === resumeId)) {
+            resumeToLearnItem({ id: resumeId, tab: 'morals' });
+            return;
+        }
+        if (WAY_OF_LIFE_ROUTINES.some(r => r.id === resumeId)) {
+            resumeToLearnItem({ id: resumeId, tab: 'sunnah' });
+        }
+    }, [searchParams]);
+
+    interface LearnMeta {
+        tab: 'seerah' | 'fiqh' | 'morals' | 'sunnah';
+        title: string;
+        sectionLabel: string;
+        eraId?: string;
+        snippet?: string;
+    }
+
+    const handlePlayText = async (id: string, arabic?: string, urdu?: string, english?: string, meta?: LearnMeta) => {
         if (playingId === id) {
             stopVoice();
             return;
         }
         stopVoice();
+        if (meta) {
+            setLastReadLearn({ id, ...meta });
+        }
         const session = playSessionRef.current;
         setPlayingId(id);
         try {
@@ -309,33 +374,13 @@ export default function LearnHub() {
                         <span className="px-3.5 py-1.5 rounded-full bg-white border-2 border-emerald-200 text-emerald-800 font-black text-xs tabular-nums shadow-sm">
                             Islamic IQ: {islamicIQ}
                         </span>
-                        <div className="inline-flex rounded-full bg-white p-1 border-2 border-white shadow-sm">
-                            <button
-                                type="button"
-                                onClick={() => setAudience('kids')}
-                                className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black cursor-pointer ${
-                                    isKids ? 'bg-amber-400 text-slate-900' : 'text-slate-600'
-                                }`}
-                            >
-                                <Smile size={13} /> Kids
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setAudience('adults')}
-                                className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black cursor-pointer ${
-                                    !isKids ? 'bg-emerald-600 text-white' : 'text-slate-600'
-                                }`}
-                            >
-                                <GraduationCap size={13} /> Adults
-                            </button>
-                        </div>
                     </div>
                 </div>
 
                 {/* Hero Header */}
                 <header className="bg-white/95 rounded-[2.5rem] p-6 sm:p-8 border-4 border-white shadow-[0_10px_0_rgba(0,0,0,0.08)] space-y-3">
                     <span className="inline-block px-3.5 py-1 rounded-full bg-purple-100 text-purple-900 font-black text-xs uppercase tracking-wider">
-                        {isKids ? 'Kids Learning Academy' : 'Complete Islamic Encyclopedia & IQ Hub'}
+                        Complete Islamic Learning &amp; IQ Hub
                     </span>
                     <h1 className="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight">
                         Seerah, Fiqh, Morals &amp; Way of Life
@@ -365,6 +410,25 @@ export default function LearnHub() {
                         </button>
                     ))}
                 </div>
+
+                {/* Recent Reading Resume Button */}
+                {lastReadLearn && (
+                    <button
+                        type="button"
+                        onClick={() => resumeToLearnItem(lastReadLearn)}
+                        className="w-full flex flex-wrap items-center justify-between gap-3 bg-white/95 hover:bg-purple-50 transition-colors rounded-3xl px-5 py-3.5 border-4 border-white shadow-[0_6px_0_rgba(0,0,0,0.08)] cursor-pointer text-left"
+                    >
+                        <div className="min-w-0">
+                            <p className="text-[11px] font-black uppercase text-purple-800 flex items-center gap-1.5">
+                                <Clock size={13} /> Recent Reading · {lastReadLearn.sectionLabel}
+                            </p>
+                            <p className="text-sm font-black text-slate-900 truncate">{lastReadLearn.title}</p>
+                        </div>
+                        <span className="shrink-0 px-4 py-1.5 rounded-full bg-purple-600 text-white font-black text-xs shadow-[0_3px_0_#6b21a8]">
+                            Resume Lesson →
+                        </span>
+                    </button>
+                )}
 
                 {/* ==================== TAB 1: DETAILED SEERAH + 4 CALIPHS ==================== */}
                 {activeTab === 'seerah' && (
@@ -416,7 +480,10 @@ export default function LearnHub() {
                             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2">
                                 <button
                                     type="button"
-                                    onClick={() => setSelectedEraId('all')}
+                                    onClick={() => {
+                                        stopVoice();
+                                        setSelectedEraId('all');
+                                    }}
                                     className={`px-3 py-2.5 rounded-2xl border-2 text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
                                         selectedEraId === 'all'
                                             ? 'bg-slate-900 text-white border-slate-900 shadow-[0_3px_0_rgba(15,23,42,0.3)]'
@@ -435,7 +502,18 @@ export default function LearnHub() {
                                         <button
                                             key={era.id}
                                             type="button"
-                                            onClick={() => setSelectedEraId(era.id)}
+                                            onClick={() => {
+                                                setSelectedEraId(era.id);
+                                                const urduEraSpeech = eraUr ? `${eraUr.title}۔ ${eraUr.summary}` : undefined;
+                                                const englishEraSpeech = `${era.title}. ${era.summary}`;
+                                                handlePlayText(`era-banner-${era.id}`, era.arabicTitle, urduEraSpeech, englishEraSpeech, {
+                                                    tab: 'seerah',
+                                                    title: era.title,
+                                                    sectionLabel: era.shortLabel,
+                                                    eraId: era.id,
+                                                    snippet: era.summary.slice(0, 120),
+                                                });
+                                            }}
                                             className={`px-3 py-2.5 rounded-2xl border-2 text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
                                                 active
                                                     ? 'bg-emerald-600 text-white border-emerald-500 shadow-[0_3px_0_#047857]'
@@ -464,6 +542,10 @@ export default function LearnHub() {
                         {/* Distinct Era Sections */}
                         {filteredEras.map(era => {
                             const eraUr = SEERAH_ERAS_URDU[era.id];
+                            const eraBannerAudioId = `era-banner-${era.id}`;
+                            const isEraBannerPlaying = playingId === eraBannerAudioId;
+                            const eraUrduSpeech = eraUr ? `${eraUr.title}۔ ${eraUr.summary}` : undefined;
+                            const eraEnglishSpeech = `${era.title}. ${era.summary}`;
                             const eraQuizObj: UnifiedQuiz = {
                                 id: `quiz-${era.id}`,
                                 section: 'Seerah',
@@ -475,43 +557,54 @@ export default function LearnHub() {
                             return (
                                 <section key={era.id} className="space-y-4">
                                     {/* Distinct Era Banner Sub-Heading */}
-                                    <div className="bg-gradient-to-r from-emerald-700 to-teal-600 text-white rounded-[2rem] p-6 border-4 border-white shadow-[0_8px_0_rgba(0,0,0,0.1)] flex flex-wrap items-center justify-between gap-4">
-                                        <div className="space-y-2 max-w-3xl flex-1">
-                                            <span className="inline-block px-3 py-0.5 rounded-full bg-white/20 text-white font-black text-[11px] uppercase tracking-wider">
+                                    <div className="bg-gradient-to-r from-emerald-700 to-teal-600 text-white rounded-[2rem] p-6 border-4 border-white shadow-[0_8px_0_rgba(0,0,0,0.1)] space-y-3">
+                                        {/* Top Row: Span Badge + Arabic Title (moved here) + Play/Pause Button */}
+                                        <div className="flex flex-wrap items-center justify-between gap-3">
+                                            <span className="inline-block px-3 py-1 rounded-full bg-white/20 text-white font-black text-[11px] uppercase tracking-wider shrink-0">
                                                 {era.span} • {era.subHeadings.length} detailed events
                                             </span>
-                                            {seerahLang !== 'ur' && (
-                                                <>
-                                                    <h2 className="text-2xl sm:text-3xl font-black">{era.title}</h2>
-                                                    <p className="text-xs sm:text-sm font-bold text-emerald-50">{era.summary}</p>
-                                                </>
-                                            )}
-                                            {seerahLang !== 'en' && eraUr && (
-                                                <div className={`space-y-1 ${seerahLang === 'both' ? 'pt-2 border-t border-white/20' : ''}`} dir="rtl">
-                                                    <h2 className="font-nastaliq text-2xl sm:text-3xl text-amber-100 leading-[2.1] text-right">
-                                                        {eraUr.title}
-                                                    </h2>
-                                                    <p className="font-nastaliq text-base sm:text-lg text-emerald-50 leading-[2.2] text-right">
-                                                        {eraUr.summary}
-                                                    </p>
-                                                </div>
-                                            )}
-                                        </div>
-                                        <div className="flex flex-col items-end gap-2 shrink-0">
-                                            <span className="font-arabic text-2xl sm:text-3xl text-amber-200" dir="rtl">
+
+                                            <span className="font-arabic text-2xl sm:text-3xl text-amber-200 leading-tight" dir="rtl">
                                                 {era.arabicTitle}
                                             </span>
+
                                             <button
                                                 type="button"
-                                                onClick={() => openQuiz(eraQuizObj)}
-                                                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-amber-400 text-slate-900 font-black text-xs shadow-[0_3px_0_#b45309] cursor-pointer hover:bg-amber-300"
+                                                onClick={() => handlePlayText(eraBannerAudioId, era.arabicTitle, eraUrduSpeech, eraEnglishSpeech, {
+                                                    tab: 'seerah',
+                                                    title: era.title,
+                                                    sectionLabel: era.shortLabel,
+                                                    eraId: era.id,
+                                                    snippet: era.summary.slice(0, 120),
+                                                })}
+                                                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full font-black text-xs shadow-[0_3px_0_rgba(0,0,0,0.18)] cursor-pointer transition-all shrink-0 ${
+                                                    isEraBannerPlaying
+                                                        ? 'bg-rose-500 text-white hover:bg-rose-600'
+                                                        : 'bg-white text-emerald-800 hover:bg-amber-100'
+                                                }`}
+                                                aria-label={isEraBannerPlaying ? 'Pause Era narration' : 'Play Era narration'}
                                             >
-                                                <HelpCircle size={14} />
-                                                <span>
-                                                    {eraQuizRec ? `Retake Quiz (${eraQuizRec.bestScore}/${eraQuizRec.total})` : `Take ${era.shortLabel} Quiz`}
-                                                </span>
+                                                {isEraBannerPlaying ? <Square size={12} fill="currentColor" /> : <Play size={12} fill="currentColor" />}
+                                                <span>{isEraBannerPlaying ? 'Pause' : 'Play'}</span>
                                             </button>
                                         </div>
+
+                                        {seerahLang !== 'ur' && (
+                                            <div className="space-y-1">
+                                                <h2 className="text-2xl sm:text-3xl font-black">{era.title}</h2>
+                                                <p className="text-xs sm:text-sm font-bold text-emerald-50">{era.summary}</p>
+                                            </div>
+                                        )}
+                                        {seerahLang !== 'en' && eraUr && (
+                                            <div className={`space-y-1 ${seerahLang === 'both' ? 'pt-2 border-t border-white/20' : ''}`} dir="rtl">
+                                                <h2 className="font-nastaliq text-2xl sm:text-3xl text-amber-100 leading-[2.1] text-right">
+                                                    {eraUr.title}
+                                                </h2>
+                                                <p className="font-nastaliq text-base sm:text-lg text-emerald-50 leading-[2.2] text-right">
+                                                    {eraUr.summary}
+                                                </p>
+                                            </div>
+                                        )}
                                     </div>
 
                                     {/* Sub-Heading Cards Inside This Era — Always Fully Open */}
@@ -535,6 +628,7 @@ export default function LearnHub() {
 
                                             return (
                                                 <article
+                                                    id={`learn-card-${sh.id}`}
                                                     key={sh.id}
                                                     className="bg-white rounded-[2rem] p-6 border-4 border-white shadow-[0_8px_0_rgba(0,0,0,0.08)] space-y-3"
                                                 >
@@ -648,7 +742,13 @@ export default function LearnHub() {
                                                         <div className="flex flex-wrap items-center gap-2">
                                                             <button
                                                                 type="button"
-                                                                onClick={() => handlePlayText(sh.id, sh.arabicLabel, urduSpeech, englishSpeech)}
+                                                                onClick={() => handlePlayText(sh.id, sh.arabicLabel, urduSpeech, englishSpeech, {
+                                                                    tab: 'seerah',
+                                                                    title: sh.title,
+                                                                    sectionLabel: era.shortLabel,
+                                                                    eraId: era.id,
+                                                                    snippet: enText.slice(0, 120),
+                                                                })}
                                                                 className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-sky-50 border-2 border-sky-200 text-sky-900 font-black text-xs cursor-pointer"
                                                             >
                                                                 {isPlaying ? <Square size={12} fill="currentColor" /> : <Play size={12} fill="currentColor" />}
@@ -656,7 +756,17 @@ export default function LearnHub() {
                                                             </button>
                                                             <button
                                                                 type="button"
-                                                                onClick={() => markLessonCompleted(sh.id)}
+                                                                onClick={() => {
+                                                                    markLessonCompleted(sh.id);
+                                                                    setLastReadLearn({
+                                                                        id: sh.id,
+                                                                        tab: 'seerah',
+                                                                        title: sh.title,
+                                                                        sectionLabel: era.shortLabel,
+                                                                        eraId: era.id,
+                                                                        snippet: enText.slice(0, 120),
+                                                                    });
+                                                                }}
                                                                 className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-black border-2 cursor-pointer ${
                                                                     done ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200'
                                                                 }`}
@@ -668,6 +778,31 @@ export default function LearnHub() {
                                                 </article>
                                             );
                                         })}
+                                    </div>
+
+                                    {/* Quiz Card at the Bottom of Every Era */}
+                                    <div className="bg-amber-50/95 rounded-[2rem] p-5 border-4 border-white shadow-[0_8px_0_rgba(0,0,0,0.08)] flex flex-wrap items-center justify-between gap-4">
+                                        <div className="space-y-0.5">
+                                            <span className="text-[11px] font-black uppercase tracking-wider text-amber-800">
+                                                Test Your Understanding
+                                            </span>
+                                            <h3 className="text-lg sm:text-xl font-black text-slate-900">
+                                                {era.shortLabel} Quiz
+                                            </h3>
+                                            <p className="text-xs font-bold text-slate-600">
+                                                {era.quiz.length} questions covering this entire era
+                                            </p>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => openQuiz(eraQuizObj)}
+                                            className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-900 font-black text-xs sm:text-sm shadow-[0_3px_0_#b45309] active:translate-y-[2px] active:shadow-none transition-all cursor-pointer shrink-0"
+                                        >
+                                            <HelpCircle size={16} />
+                                            <span>
+                                                {eraQuizRec ? `Retake Quiz (${eraQuizRec.bestScore}/${eraQuizRec.total})` : `Take ${era.shortLabel} Quiz`}
+                                            </span>
+                                        </button>
                                     </div>
                                 </section>
                             );
@@ -759,7 +894,7 @@ export default function LearnHub() {
                                                             const done = completedLessons.includes(sub.id);
                                                             const isPlaying = playingId === sub.id;
                                                             return (
-                                                                <div key={sub.id} className="bg-white rounded-3xl p-5 border-2 border-slate-200/80 space-y-3">
+                                                                <div id={`learn-card-${sub.id}`} key={sub.id} className="bg-white rounded-3xl p-5 border-2 border-slate-200/80 space-y-3">
                                                                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
                                                                         <h3 className="text-lg sm:text-xl font-black text-slate-900 flex items-center gap-2">
                                                                             <BookOpen size={17} className="text-sky-600 shrink-0" />
@@ -800,7 +935,12 @@ export default function LearnHub() {
                                                                     <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
                                                                         <button
                                                                             type="button"
-                                                                            onClick={() => handlePlayText(sub.id, sub.arabicSub, undefined, `${sub.heading}. ${isKids ? sub.kidsNote : sub.adultDetail} ${sub.bulletPoints.join('. ')}`)}
+                                                                            onClick={() => handlePlayText(sub.id, sub.arabicSub, undefined, `${sub.heading}. ${isKids ? sub.kidsNote : sub.adultDetail} ${sub.bulletPoints.join('. ')}`, {
+                                                                                tab: 'fiqh',
+                                                                                title: sub.heading,
+                                                                                sectionLabel: `Fiqh · ${chapter.title}`,
+                                                                                snippet: sub.adultDetail.slice(0, 120),
+                                                                            })}
                                                                             className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-sky-50 border-2 border-sky-200 text-sky-900 font-black text-xs cursor-pointer"
                                                                         >
                                                                             {isPlaying ? <Square size={12} fill="currentColor" /> : <Play size={12} fill="currentColor" />}
@@ -808,7 +948,16 @@ export default function LearnHub() {
                                                                         </button>
                                                                         <button
                                                                             type="button"
-                                                                            onClick={() => markLessonCompleted(sub.id)}
+                                                                            onClick={() => {
+                                                                                markLessonCompleted(sub.id);
+                                                                                setLastReadLearn({
+                                                                                    id: sub.id,
+                                                                                    tab: 'fiqh',
+                                                                                    title: sub.heading,
+                                                                                    sectionLabel: `Fiqh · ${chapter.title}`,
+                                                                                    snippet: sub.adultDetail.slice(0, 120),
+                                                                                });
+                                                                            }}
                                                                             className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-black border-2 cursor-pointer ${
                                                                                 done ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200'
                                                                             }`}
@@ -894,6 +1043,7 @@ export default function LearnHub() {
                                 const tQuizRec = quizRecords[topicQuiz.id];
                                 return (
                                     <article
+                                        id={`learn-card-${topic.id}`}
                                         key={topic.id}
                                         className="bg-white rounded-[2rem] p-6 border-4 border-white shadow-[0_8px_0_rgba(0,0,0,0.08)] flex flex-col justify-between gap-4"
                                     >
@@ -947,7 +1097,12 @@ export default function LearnHub() {
                                             <div className="flex flex-wrap items-center gap-1.5">
                                                 <button
                                                     type="button"
-                                                    onClick={() => handlePlayText(topic.id, topic.arabicConcept, topic.urduSummary, `${topic.title}. ${isKids ? topic.kidsGuide : topic.adultGuide}`)}
+                                                    onClick={() => handlePlayText(topic.id, topic.arabicConcept, topic.urduSummary, `${topic.title}. ${isKids ? topic.kidsGuide : topic.adultGuide}`, {
+                                                        tab: 'morals',
+                                                        title: topic.title,
+                                                        sectionLabel: topic.category,
+                                                        snippet: topic.adultGuide.slice(0, 120),
+                                                    })}
                                                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-sky-50 border-2 border-sky-200 text-sky-900 font-black text-xs cursor-pointer"
                                                 >
                                                     {isPlaying ? <Square size={12} fill="currentColor" /> : <Play size={12} fill="currentColor" />}
@@ -955,7 +1110,16 @@ export default function LearnHub() {
                                                 </button>
                                                 <button
                                                     type="button"
-                                                    onClick={() => markLessonCompleted(topic.id)}
+                                                    onClick={() => {
+                                                        markLessonCompleted(topic.id);
+                                                        setLastReadLearn({
+                                                            id: topic.id,
+                                                            tab: 'morals',
+                                                            title: topic.title,
+                                                            sectionLabel: topic.category,
+                                                            snippet: topic.adultGuide.slice(0, 120),
+                                                        });
+                                                    }}
                                                     className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-black border-2 cursor-pointer ${
                                                         done ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200'
                                                     }`}
@@ -1006,7 +1170,7 @@ export default function LearnHub() {
                             const done = completedLessons.includes(r.id);
                             const isPlaying = playingId === r.id;
                             return (
-                                <article key={r.id} className="bg-white rounded-[2rem] p-6 border-4 border-white shadow-[0_8px_0_rgba(0,0,0,0.08)] space-y-3">
+                                <article id={`learn-card-${r.id}`} key={r.id} className="bg-white rounded-[2rem] p-6 border-4 border-white shadow-[0_8px_0_rgba(0,0,0,0.08)] space-y-3">
                                     <div className="flex flex-wrap items-center justify-between gap-2">
                                         <div>
                                             <span className="text-xs font-black uppercase text-amber-700">{r.timeSlot}</span>
@@ -1023,7 +1187,12 @@ export default function LearnHub() {
                                     <div className="flex justify-end gap-2">
                                         <button
                                             type="button"
-                                            onClick={() => handlePlayText(r.id, r.arabicDua, r.urduMeaning, r.englishMeaning)}
+                                            onClick={() => handlePlayText(r.id, r.arabicDua, r.urduMeaning, r.englishMeaning, {
+                                                tab: 'sunnah',
+                                                title: r.title,
+                                                sectionLabel: 'Daily Sunnah',
+                                                snippet: r.englishMeaning.slice(0, 120),
+                                            })}
                                             className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-sky-50 border-2 border-sky-200 text-sky-900 font-black text-xs cursor-pointer"
                                         >
                                             {isPlaying ? <Square size={12} fill="currentColor" /> : <Play size={12} fill="currentColor" />}
@@ -1031,7 +1200,16 @@ export default function LearnHub() {
                                         </button>
                                         <button
                                             type="button"
-                                            onClick={() => markLessonCompleted(r.id)}
+                                            onClick={() => {
+                                                markLessonCompleted(r.id);
+                                                setLastReadLearn({
+                                                    id: r.id,
+                                                    tab: 'sunnah',
+                                                    title: r.title,
+                                                    sectionLabel: 'Daily Sunnah',
+                                                    snippet: r.englishMeaning.slice(0, 120),
+                                                });
+                                            }}
                                             className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-black border-2 cursor-pointer ${
                                                 done ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200'
                                             }`}

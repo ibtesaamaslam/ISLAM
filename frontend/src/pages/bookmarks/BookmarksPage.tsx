@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Bookmark, BookOpen, Star, Trash2, ArrowLeft, Plus, Play, Square, Clock, Search } from 'lucide-react';
+import { Bookmark, BookOpen, Star, Trash2, ArrowLeft, Plus, Play, Square, Clock, Search, GraduationCap, Heart, ArrowRight } from 'lucide-react';
 import { useGamification } from '../../contexts/GamificationContext';
 import surahListData from '../../data/surahList.json';
 import { hadithLibrary } from '../../data/hadithLibrary';
@@ -23,6 +23,9 @@ export default function BookmarksPage() {
         hadithBookmarks,
         toggleHadithBookmark,
         lastReadHadith,
+        lastReadQuran,
+        lastReadLearn,
+        lastReadDua,
     } = useGamification();
 
     const [activeTab, setActiveTab] = useState<'ayahs' | 'surahs' | 'hadiths'>('ayahs');
@@ -33,14 +36,23 @@ export default function BookmarksPage() {
     const [ayahDetails, setAyahDetails] = useState<Record<string, FetchedAyah>>({});
     const [playingKey, setPlayingKey] = useState<string | null>(null);
     const activeVoiceRef = useRef<VoicePlaybackController | null>(null);
+    const playSessionRef = useRef(0);
 
     const stopVoice = () => {
+        playSessionRef.current += 1;
         if (activeVoiceRef.current) { try { activeVoiceRef.current.stop(); } catch {} activeVoiceRef.current = null; }
         stopCurrentAiVoice();
         setPlayingKey(null);
     };
 
-    useEffect(() => () => stopVoice(), []);
+    useEffect(() => {
+        const handleGlobalStop = () => stopVoice();
+        window.addEventListener('app:stop_all_audio', handleGlobalStop);
+        return () => {
+            window.removeEventListener('app:stop_all_audio', handleGlobalStop);
+            stopVoice();
+        };
+    }, []);
 
     useEffect(() => {
         const missing = quranBookmarks.filter(ref => /^\d+:\d+$/.test(ref) && !ayahDetails[ref]);
@@ -69,12 +81,13 @@ export default function BookmarksPage() {
     const handlePlayTriple = async (key: string, arabic?: string, urdu?: string, english?: string) => {
         if (playingKey === key) { stopVoice(); return; }
         stopVoice();
+        const session = playSessionRef.current;
         setPlayingKey(key);
         try {
-            if (arabic) { const c1 = playAiVoice(arabic, { lang: 'ar-SA' }); activeVoiceRef.current = c1; await c1.promise; await waitVoicePause(380); }
-            if (urdu) { const c2 = playAiVoice('اردو ترجمہ: ' + urdu, { lang: 'ur-PK' }); activeVoiceRef.current = c2; await c2.promise; await waitVoicePause(380); }
-            if (english) { const c3 = playAiVoice('English translation: ' + english, { lang: 'en-GB' }); activeVoiceRef.current = c3; await c3.promise; }
-        } finally { setPlayingKey(null); activeVoiceRef.current = null; }
+            if (arabic && playSessionRef.current === session) { const c1 = playAiVoice(arabic, { lang: 'ar-SA' }); activeVoiceRef.current = c1; await c1.promise; if (playSessionRef.current !== session) return; await waitVoicePause(380); }
+            if (urdu && playSessionRef.current === session) { const c2 = playAiVoice('اردو ترجمہ: ' + urdu, { lang: 'ur-PK' }); activeVoiceRef.current = c2; await c2.promise; if (playSessionRef.current !== session) return; await waitVoicePause(380); }
+            if (english && playSessionRef.current === session) { const c3 = playAiVoice('English translation: ' + english, { lang: 'en-GB' }); activeVoiceRef.current = c3; await c3.promise; }
+        } finally { if (playSessionRef.current === session) { setPlayingKey(null); activeVoiceRef.current = null; } }
     };
 
     const filteredSurahs = surahListData.filter(s => {
@@ -99,13 +112,68 @@ export default function BookmarksPage() {
                     </p>
                 </header>
 
-                {lastReadHadith && (
-                    <Link to="/hadith" className="block bg-amber-50 rounded-3xl p-4 border-4 border-white shadow-[0_6px_0_rgba(0,0,0,0.08)]">
-                        <p className="text-xs font-black text-amber-800 flex items-center gap-1.5">
-                            <Clock size={14} /> Last Read Hadith: {lastReadHadith.header} #{lastReadHadith.hadithNumber}
-                        </p>
-                        <p className="text-sm font-bold text-slate-800 truncate mt-0.5">“{lastReadHadith.englishSnippet}”</p>
-                    </Link>
+                {(lastReadQuran || lastReadHadith || lastReadLearn || lastReadDua) && (
+                    <section className="space-y-3">
+                        <h2 className="text-xs font-black uppercase tracking-wider text-slate-900 bg-white/80 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border-2 border-white shadow-sm">
+                            <Clock size={14} className="text-sky-600" /> Recent Reading (Resume Where You Left Off)
+                        </h2>
+                        <div className="grid sm:grid-cols-2 gap-3">
+                            {lastReadQuran && (
+                                <Link to="/quran?resume=1" className="bg-emerald-50 hover:bg-emerald-100/80 transition-colors rounded-3xl p-4 border-4 border-white shadow-[0_6px_0_rgba(0,0,0,0.08)] flex items-center justify-between gap-3">
+                                    <div className="min-w-0">
+                                        <p className="text-[11px] font-black uppercase text-emerald-800 flex items-center gap-1.5">
+                                            <BookOpen size={13} /> Quran · {lastReadQuran.surahName} ({lastReadQuran.ayah === 0 ? 'Bismillah' : `Ayah ${lastReadQuran.ayah}`})
+                                        </p>
+                                        <p className="text-sm font-black text-slate-800 truncate mt-0.5">
+                                            {lastReadQuran.arabicName || `Surah ${lastReadQuran.surah}`}
+                                        </p>
+                                    </div>
+                                    <span className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-emerald-600 text-white font-black text-xs">
+                                        Resume <ArrowRight size={13} />
+                                    </span>
+                                </Link>
+                            )}
+                            {lastReadHadith && (
+                                <Link to="/hadith?resume=1" className="bg-amber-50 hover:bg-amber-100/80 transition-colors rounded-3xl p-4 border-4 border-white shadow-[0_6px_0_rgba(0,0,0,0.08)] flex items-center justify-between gap-3">
+                                    <div className="min-w-0">
+                                        <p className="text-[11px] font-black uppercase text-amber-800 flex items-center gap-1.5">
+                                            <Star size={13} /> Hadith · {lastReadHadith.header} #{lastReadHadith.hadithNumber}
+                                        </p>
+                                        <p className="text-sm font-bold text-slate-800 truncate mt-0.5">“{lastReadHadith.englishSnippet}”</p>
+                                    </div>
+                                    <span className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-amber-500 text-white font-black text-xs">
+                                        Resume <ArrowRight size={13} />
+                                    </span>
+                                </Link>
+                            )}
+                            {lastReadLearn && (
+                                <Link to={`/learn?tab=${lastReadLearn.tab}&resume=${encodeURIComponent(lastReadLearn.id)}`} className="bg-purple-50 hover:bg-purple-100/80 transition-colors rounded-3xl p-4 border-4 border-white shadow-[0_6px_0_rgba(0,0,0,0.08)] flex items-center justify-between gap-3">
+                                    <div className="min-w-0">
+                                        <p className="text-[11px] font-black uppercase text-purple-800 flex items-center gap-1.5">
+                                            <GraduationCap size={13} /> Learn · {lastReadLearn.sectionLabel}
+                                        </p>
+                                        <p className="text-sm font-bold text-slate-800 truncate mt-0.5">{lastReadLearn.title}</p>
+                                    </div>
+                                    <span className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-purple-600 text-white font-black text-xs">
+                                        Resume <ArrowRight size={13} />
+                                    </span>
+                                </Link>
+                            )}
+                            {lastReadDua && (
+                                <Link to={`/duas?resume=${encodeURIComponent(lastReadDua.id)}`} className="bg-rose-50 hover:bg-rose-100/80 transition-colors rounded-3xl p-4 border-4 border-white shadow-[0_6px_0_rgba(0,0,0,0.08)] flex items-center justify-between gap-3">
+                                    <div className="min-w-0">
+                                        <p className="text-[11px] font-black uppercase text-rose-800 flex items-center gap-1.5">
+                                            <Heart size={13} /> Daily Dua · {lastReadDua.category}
+                                        </p>
+                                        <p className="text-sm font-bold text-slate-800 truncate mt-0.5">{lastReadDua.title}</p>
+                                    </div>
+                                    <span className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-rose-500 text-white font-black text-xs">
+                                        Resume <ArrowRight size={13} />
+                                    </span>
+                                </Link>
+                            )}
+                        </div>
+                    </section>
                 )}
 
                 <div className="flex flex-wrap gap-2">

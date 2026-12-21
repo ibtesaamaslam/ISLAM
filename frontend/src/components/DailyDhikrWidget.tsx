@@ -10,8 +10,10 @@ export const DailyDhikrWidget: React.FC = () => {
     const [showExplain, setShowExplain] = useState(false);
     const [isPlaying, setIsPlaying] = useState(false);
     const activeVoiceRef = useRef<VoicePlaybackController | null>(null);
+    const playSessionRef = useRef(0);
 
     const stopVoice = () => {
+        playSessionRef.current += 1;
         if (activeVoiceRef.current) {
             try { activeVoiceRef.current.stop(); } catch {}
             activeVoiceRef.current = null;
@@ -35,24 +37,31 @@ export const DailyDhikrWidget: React.FC = () => {
             return;
         }
         stopVoice();
+        const session = playSessionRef.current;
         setIsPlaying(true);
         try {
             const c1 = playAiVoice(selectedDhikr.arabic, { lang: 'ar-SA' });
             activeVoiceRef.current = c1;
             await c1.promise;
+            if (playSessionRef.current !== session) return;
             await waitVoicePause(380);
+            if (playSessionRef.current !== session) return;
 
             const c2 = playAiVoice('اردو ترجمہ: ' + selectedDhikr.urduMeaning, { lang: 'ur-PK' });
             activeVoiceRef.current = c2;
             await c2.promise;
+            if (playSessionRef.current !== session) return;
             await waitVoicePause(380);
+            if (playSessionRef.current !== session) return;
 
             const c3 = playAiVoice('English translation: ' + selectedDhikr.englishMeaning, { lang: 'en-GB' });
             activeVoiceRef.current = c3;
             await c3.promise;
         } finally {
-            setIsPlaying(false);
-            activeVoiceRef.current = null;
+            if (playSessionRef.current === session) {
+                setIsPlaying(false);
+                activeVoiceRef.current = null;
+            }
         }
     };
 

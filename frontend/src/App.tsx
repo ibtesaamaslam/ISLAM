@@ -14,6 +14,7 @@ import { GamificationProvider } from './contexts/GamificationContext';
 import { AudienceProvider } from './contexts/AudienceContext';
 import AchievementToast from './components/AchievementToast';
 import ScrollToTop from './components/ScrollToTop';
+import GlobalAudioGuard from './components/GlobalAudioGuard';
 import './styles/platform.css';
 
 function App() {
@@ -22,6 +23,7 @@ function App() {
       <GamificationProvider>
         <Router>
           <ScrollToTop />
+          <GlobalAudioGuard />
           <div className="min-h-screen bg-slate-50 font-sans text-slate-900 selection:bg-yellow-200 selection:text-slate-900">
             <Routes>
               <Route path="/" element={<Home />} />

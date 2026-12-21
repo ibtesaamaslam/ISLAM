@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
     Search, Volume2, Square, Sparkles, Heart, CheckCircle2, 
     Copy, Check, BookOpen, RotateCcw, Compass, CheckCircle, 
-    VolumeX, Award, CheckCheck, Play
+    VolumeX, Award, CheckCheck, Play, Clock
 } from 'lucide-react';
 import { useGamification } from '../../contexts/GamificationContext';
 import { dailyDuas, duaCategories, DailyDua } from '../../data/dailyDuasData';
@@ -11,7 +12,8 @@ import { playAiVoice, stopCurrentAiVoice, VoicePlaybackController } from '../../
 import PlayExplainBar from '../../components/PlayExplainBar';
 
 export default function DailyDuas() {
-    const { addPoints, unlockAchievement } = useGamification();
+    const [searchParams] = useSearchParams();
+    const { addPoints, unlockAchievement, lastReadDua, setLastReadDua } = useGamification();
     const [selectedCategory, setSelectedCategory] = useState<string>('all');
     const [searchQuery, setSearchQuery] = useState<string>('');
     const [meaningView, setMeaningView] = useState<'both' | 'urdu' | 'english'>('both');
@@ -78,6 +80,34 @@ export default function DailyDuas() {
         setSpeakingTrack(null);
     };
 
+    const saveDuaProgress = (dua: DailyDua) => {
+        const catMeta = duaCategories.find(c => c.id === dua.category);
+        setLastReadDua({
+            id: dua.id,
+            category: catMeta?.nameEnglish || dua.category,
+            title: dua.titleEnglish,
+            snippet: dua.englishTranslation.slice(0, 120),
+        });
+    };
+
+    const resumeToDua = (duaId: string) => {
+        setSelectedCategory('all');
+        setSearchQuery('');
+        window.setTimeout(() => {
+            const el = document.getElementById(`dua-card-${duaId}`);
+            if (el) {
+                el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }, 120);
+    };
+
+    useEffect(() => {
+        const resumeId = searchParams.get('resume');
+        if (resumeId) {
+            resumeToDua(resumeId);
+        }
+    }, [searchParams]);
+
     // Unified Play: Recites Arabic Dua first, then speaks Urdu translation, then English translation
     const togglePlayDua = async (dua: DailyDua) => {
         if (activeDuaIdRef.current === dua.id) {
@@ -86,6 +116,7 @@ export default function DailyDuas() {
         }
 
         stopVoice();
+        saveDuaProgress(dua);
         activeDuaIdRef.current = dua.id;
         setSpeakingTrack({ id: dua.id, type: 'full' });
 
@@ -186,6 +217,8 @@ export default function DailyDuas() {
     };
 
     const markAsCompleted = (id: string) => {
+        const dua = dailyDuas.find(d => d.id === id);
+        if (dua) saveDuaProgress(dua);
         if (!completedDuas.includes(id)) {
             setCompletedDuas(prev => [...prev, id]);
             addPoints(20);
@@ -268,6 +301,27 @@ export default function DailyDuas() {
                         )}
                     </div>
                 </div>
+
+                {/* Recent Reading Resume Button */}
+                {lastReadDua && (
+                    <div className="max-w-2xl mx-auto mb-6">
+                        <button
+                            type="button"
+                            onClick={() => resumeToDua(lastReadDua.id)}
+                            className="w-full flex flex-wrap items-center justify-between gap-3 bg-white/95 hover:bg-amber-50 transition-colors rounded-2xl px-4 py-3 border-2 border-amber-300 shadow-sm cursor-pointer text-left"
+                        >
+                            <div className="min-w-0">
+                                <p className="text-[11px] font-black uppercase text-amber-800 flex items-center gap-1.5">
+                                    <Clock size={13} /> Recent Reading · {lastReadDua.category}
+                                </p>
+                                <p className="text-sm font-black text-slate-900 truncate">{lastReadDua.title}</p>
+                            </div>
+                            <span className="shrink-0 inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-amber-500 text-white font-black text-xs shadow-xs">
+                                Resume Dua →
+                            </span>
+                        </button>
+                    </div>
+                )}
 
                 {/* Global Translation Display Toggle */}
                 <div className="flex items-center justify-center gap-2 mb-6">
@@ -368,6 +422,7 @@ export default function DailyDuas() {
 
                                 return (
                                     <motion.div
+                                        id={`dua-card-${dua.id}`}
                                         key={dua.id}
                                         layout
                                         initial={{ y: 15, opacity: 0 }}

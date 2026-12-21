@@ -16,8 +16,10 @@ export interface VoicePlaybackController {
 
 let currentActiveAudio: HTMLAudioElement | null = null;
 let isCurrentPlaybackStopped = false;
+let activeVoiceSessionId = 0;
 
 export function stopCurrentAiVoice(): void {
+    activeVoiceSessionId += 1;
     isCurrentPlaybackStopped = true;
     if (currentActiveAudio) {
         try {
@@ -158,6 +160,7 @@ function chunkTextBySentences(text: string, maxChunkLen = 1400): string[] {
 
 export function playAiVoice(text: string, options: PlayVoiceOptions = {}): VoicePlaybackController {
     stopCurrentAiVoice();
+    const mySessionId = ++activeVoiceSessionId;
     isCurrentPlaybackStopped = false;
 
     let isCancelled = false;
@@ -166,9 +169,10 @@ export function playAiVoice(text: string, options: PlayVoiceOptions = {}): Voice
     const speakable = cleanGrammarForSpeech(text || '', langCode);
     const chunks = chunkTextBySentences(speakable, 1450);
 
+    const isAborted = () => isCancelled || isCurrentPlaybackStopped || mySessionId !== activeVoiceSessionId;
+
     const stop = () => {
         isCancelled = true;
-        isCurrentPlaybackStopped = true;
         if (activeAudioEl) {
             try {
                 activeAudioEl.pause();
@@ -179,11 +183,13 @@ export function playAiVoice(text: string, options: PlayVoiceOptions = {}): Voice
             } catch {}
             activeAudioEl = null;
         }
-        stopCurrentAiVoice();
+        if (mySessionId === activeVoiceSessionId) {
+            stopCurrentAiVoice();
+        }
     };
 
     const playSingleChunk = async (chunk: string, isFirst: boolean): Promise<boolean> => {
-        if (isCancelled || isCurrentPlaybackStopped) return false;
+        if (isAborted()) return false;
         const langTag = langCode === 'ar' ? 'ar-SA' : langCode === 'ur' ? 'ur-PK' : 'en-GB';
 
         try {
@@ -193,15 +199,19 @@ export function playAiVoice(text: string, options: PlayVoiceOptions = {}): Voice
                 body: JSON.stringify({ text: chunk, lang: langTag }),
             });
 
-            if (isCancelled || isCurrentPlaybackStopped) return false;
+            if (isAborted()) return false;
 
             if (response.ok) {
                 const data = await response.json();
-                if (isCancelled || isCurrentPlaybackStopped) return false;
+                if (isAborted()) return false;
 
                 if (data && data.audioBase64) {
                     const mime = data.mimeType || 'audio/mpeg';
                     return await new Promise<boolean>((resolveChunk) => {
+                        if (isAborted()) {
+                            resolveChunk(false);
+                            return;
+                        }
                         const audio = new Audio(`data:${mime};base64,${data.audioBase64}`);
                         (audio as any).preservesPitch = true;
                         (audio as any).mozPreservesPitch = true;
@@ -211,22 +221,22 @@ export function playAiVoice(text: string, options: PlayVoiceOptions = {}): Voice
                         currentActiveAudio = audio;
 
                         audio.onplay = () => {
-                            if (isFirst) options.onStart?.();
+                            if (isFirst && !isAborted()) options.onStart?.();
                         };
                         audio.onended = () => {
-                            currentActiveAudio = null;
-                            activeAudioEl = null;
+                            if (currentActiveAudio === audio) currentActiveAudio = null;
+                            if (activeAudioEl === audio) activeAudioEl = null;
                             resolveChunk(true);
                         };
                         audio.onerror = () => {
-                            activeAudioEl = null;
-                            currentActiveAudio = null;
+                            if (currentActiveAudio === audio) currentActiveAudio = null;
+                            if (activeAudioEl === audio) activeAudioEl = null;
                             resolveChunk(false);
                         };
 
                         audio.play().catch(() => {
-                            activeAudioEl = null;
-                            currentActiveAudio = null;
+                            if (currentActiveAudio === audio) currentActiveAudio = null;
+                            if (activeAudioEl === audio) activeAudioEl = null;
                             resolveChunk(false);
                         });
                     });
@@ -240,23 +250,23 @@ export function playAiVoice(text: string, options: PlayVoiceOptions = {}): Voice
 
     const promise = new Promise<void>(async (resolve) => {
         if (!speakable || chunks.length === 0) {
-            options.onEnd?.();
+            if (!isAborted()) options.onEnd?.();
             resolve();
             return;
         }
 
         for (let i = 0; i < chunks.length; i++) {
-            if (isCancelled || isCurrentPlaybackStopped) break;
+            if (isAborted()) break;
             const ok = await playSingleChunk(chunks[i], i === 0);
-            if (isCancelled || isCurrentPlaybackStopped) break;
+            if (isAborted()) break;
             if (!ok) {
                 await new Promise<void>((resFallback) =>
-                    playBrowserFallback(chunks[i], langCode, i === 0 ? options : {}, resFallback)
+                    playBrowserFallback(chunks[i], langCode, i === 0 ? options : {}, resFallback, mySessionId)
                 );
             }
         }
 
-        if (!isCancelled && !isCurrentPlaybackStopped) {
+        if (!isAborted()) {
             options.onEnd?.();
         }
         resolve();
@@ -267,14 +277,17 @@ export function playAiVoice(text: string, options: PlayVoiceOptions = {}): Voice
 
 export async function waitVoicePause(ms = 400): Promise<void> {
     if (isCurrentPlaybackStopped) return;
+    const snap = activeVoiceSessionId;
     await new Promise(resolve => setTimeout(resolve, ms));
+    if (snap !== activeVoiceSessionId) return;
 }
 
 function playBrowserFallback(
     text: string,
     langCode: 'ar' | 'ur' | 'en',
     options: PlayVoiceOptions,
-    resolve: () => void
+    resolve: () => void,
+    sessionId: number
 ) {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
         options.onEnd?.();
@@ -319,8 +332,8 @@ function playBrowserFallback(
         let started = false;
 
         const speakNext = () => {
-            if (isCurrentPlaybackStopped || idx >= sentences.length) {
-                options.onEnd?.();
+            if (isCurrentPlaybackStopped || sessionId !== activeVoiceSessionId || idx >= sentences.length) {
+                if (sessionId === activeVoiceSessionId) options.onEnd?.();
                 resolve();
                 return;
             }

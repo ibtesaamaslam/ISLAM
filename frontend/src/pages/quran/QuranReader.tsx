@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { motion, AnimatePresence } from 'motion/react';
 import { ChevronLeft, ChevronRight, Play, Pause, BookOpen, Sparkles, Search, Download, Check, WifiOff, HelpCircle, Volume2, StopCircle, Bookmark, History, Headphones, Radio, SkipForward, SkipBack, Repeat } from 'lucide-react';
@@ -55,6 +56,9 @@ interface LastRead {
     surah: number;
     ayah: number;
     surahName: string;
+    arabicName?: string;
+    audioMode?: AudioMode;
+    currentTime?: number;
     timestamp: number;
 }
 
@@ -98,10 +102,13 @@ const getGlobalAyahNumber = (surahNum: number, ayahInSurah: number): number => {
 };
 
 const QuranReader = () => {
+    const [searchParams] = useSearchParams();
     const [sura, setSura] = useState(1);
+    const [loadedSura, setLoadedSura] = useState<number | null>(null);
     const [ayas, setAyas] = useState<Aya[]>([]);
     const [surahInfo, setSurahInfo] = useState<SurahInfo | null>(null);
     const [loading, setLoading] = useState(false);
+    const fetchReqIdRef = useRef<number>(0);
     
     // User Preferences State
     const [bookmarks, setBookmarks] = useState<string[]>(() => {
@@ -154,6 +161,19 @@ const QuranReader = () => {
     const [currentTrackType, setCurrentTrackType] = useState<'arabic' | 'urdu' | 'english' | null>(null);
     const playbackSessionIdRef = useRef<number>(0);
     const activeBlobUrlRef = useRef<string | null>(null);
+    const ayasRef = useRef<Aya[]>([]);
+    const surahInfoRef = useRef<SurahInfo | null>(null);
+    const suraRef = useRef<number>(1);
+    const playingAyaRef = useRef<number | null>(null);
+    const audioModeRef = useRef<AudioMode>('arabic_only');
+    const pendingResumeSurahRef = useRef<number | null>(null);
+    const pendingResumeScrollRef = useRef<number | null>(null);
+    const pendingResumePlayRef = useRef<boolean>(false);
+    const pendingResumeTimeRef = useRef<number>(0);
+    const pendingResumeModeRef = useRef<AudioMode | null>(null);
+    const hasHandledQueryResumeRef = useRef<boolean>(false);
+    const stopAudioLatestRef = useRef<(shouldSave?: boolean) => void>(() => {});
+    const stopTafseerLatestRef = useRef<() => void>(() => {});
 
     useEffect(() => {
         try {
@@ -302,29 +322,115 @@ const QuranReader = () => {
     const [downloadProgress, setDownloadProgress] = useState(0);
     const [isDownloaded, setIsDownloaded] = useState(false);
 
-    const { addPoints, unlockAchievement, surahBookmarks, toggleSurahBookmark } = useGamification();
+    const { addPoints, unlockAchievement, surahBookmarks, toggleSurahBookmark, setLastReadQuran } = useGamification();
 
     // Save bookmarks to localStorage
     useEffect(() => {
         localStorage.setItem('quran_bookmarks', JSON.stringify(bookmarks));
     }, [bookmarks]);
 
+    // Keep refs synced with latest state for unmount / tab-close / audio callbacks
+    useEffect(() => { ayasRef.current = ayas; }, [ayas]);
+    useEffect(() => { surahInfoRef.current = surahInfo; }, [surahInfo]);
+    useEffect(() => { suraRef.current = sura; }, [sura]);
+    useEffect(() => { playingAyaRef.current = playingAya; }, [playingAya]);
+    useEffect(() => { audioModeRef.current = audioMode; }, [audioMode]);
+
     // Save last read to localStorage
     useEffect(() => {
         if (lastRead) {
-            localStorage.setItem('quran_last_read', JSON.stringify(lastRead));
+            try {
+                localStorage.setItem('quran_last_read', JSON.stringify(lastRead));
+            } catch {}
         }
     }, [lastRead]);
 
-    // Scroll to last read ayah when surah loads if applicable
+    const saveLastRead = (ayahNumber: number, currentTime = 0, explicitMode?: AudioMode) => {
+        const currentSura = suraRef.current;
+        const info = surahInfoRef.current || (surahListData as SurahInfo[]).find(s => s.number === currentSura);
+        const modeToSave = explicitMode || audioModeRef.current;
+        const entry: LastRead = {
+            surah: currentSura,
+            ayah: ayahNumber,
+            surahName: info?.englishName || `Surah ${currentSura}`,
+            arabicName: info?.name,
+            audioMode: modeToSave,
+            currentTime: Math.max(0, currentTime || 0),
+            timestamp: Date.now(),
+        };
+        setLastRead(entry);
+        try {
+            localStorage.setItem('quran_last_read', JSON.stringify(entry));
+        } catch {}
+        setLastReadQuran({
+            surah: entry.surah,
+            ayah: entry.ayah,
+            surahName: entry.surahName,
+            arabicName: entry.arabicName,
+            audioMode: entry.audioMode,
+            currentTime: entry.currentTime,
+        });
+    };
+
+    const formatResumeTime = (seconds?: number) => {
+        if (!seconds || seconds < 1) return '';
+        const mins = Math.floor(seconds / 60);
+        const secs = Math.floor(seconds % 60);
+        return `${mins}:${String(secs).padStart(2, '0')}`;
+    };
+
+    // Scroll and auto-play ONLY when the exact target Surah has genuinely finished loading
     useEffect(() => {
-        if (lastRead && lastRead.surah === sura && !loading && ayas.length > 0) {
-            const element = document.getElementById(`ayah-${lastRead.ayah}`);
+        if (loading || ayas.length === 0) return;
+        const targetSurah = pendingResumeSurahRef.current;
+        const targetAyah = pendingResumeScrollRef.current;
+        if (targetAyah === null || targetSurah === null) return;
+        if (sura !== targetSurah || loadedSura !== targetSurah) return;
+
+        pendingResumeSurahRef.current = null;
+        pendingResumeScrollRef.current = null;
+        const shouldPlay = pendingResumePlayRef.current;
+        const savedTime = pendingResumeTimeRef.current;
+        const savedMode = pendingResumeModeRef.current || audioModeRef.current;
+        pendingResumePlayRef.current = false;
+        pendingResumeTimeRef.current = 0;
+        pendingResumeModeRef.current = null;
+
+        const ayaObj = ayas.find(a => a.number === targetAyah) || ayas.find(a => a.number > 0) || ayas[0];
+        if (shouldPlay && ayaObj) {
+            // Always start the saved recent Ayah cleanly from the beginning (0s)
+            playAudioSequence(ayaObj, savedMode, 0);
+        }
+
+        window.setTimeout(() => {
+            const scrollNum = ayaObj ? ayaObj.number : targetAyah;
+            const element = document.getElementById(`ayah-${scrollNum}`);
             if (element) {
                 element.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }
+        }, 120);
+    }, [sura, loadedSura, loading, ayas]);
+
+    // Support /quran?resume=1 from Home / Bookmarks
+    useEffect(() => {
+        if (searchParams.get('resume') === '1' && lastRead && !hasHandledQueryResumeRef.current) {
+            hasHandledQueryResumeRef.current = true;
+            pendingResumeSurahRef.current = lastRead.surah;
+            pendingResumeScrollRef.current = lastRead.ayah;
+            pendingResumePlayRef.current = false;
+            pendingResumeTimeRef.current = lastRead.currentTime || 0;
+            pendingResumeModeRef.current = lastRead.audioMode || null;
+            if (sura !== lastRead.surah) {
+                setSura(lastRead.surah);
+            } else if (!loading && loadedSura === lastRead.surah && ayas.length > 0) {
+                pendingResumeSurahRef.current = null;
+                pendingResumeScrollRef.current = null;
+                window.setTimeout(() => {
+                    document.getElementById(`ayah-${lastRead.ayah}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }, 140);
+            }
         }
-    }, [sura, loading, ayas, lastRead]);
+    }, [searchParams, lastRead, sura, loadedSura, loading, ayas.length]);
 
     // Auto-scroll down smoothly as playback advances to the next and next ayah
     useEffect(() => {
@@ -347,28 +453,39 @@ const QuranReader = () => {
         });
     };
 
-    const updateLastRead = (ayahNumber: number) => {
-        if (surahInfo) {
-            setLastRead({
-                surah: sura,
-                ayah: ayahNumber,
-                surahName: surahInfo.englishName,
-                timestamp: Date.now()
-            });
-        }
-    };
+    const handleContinueReading = (autoPlay = true) => {
+        if (!lastRead) return;
+        // Snapshot the saved target BEFORE stopping current playback so switching Surahs never overwrites lastRead
+        const target = {
+            surah: lastRead.surah,
+            ayah: lastRead.ayah,
+            audioMode: lastRead.audioMode || audioModeRef.current,
+            currentTime: lastRead.currentTime || 0,
+        };
 
-    const handleContinueReading = () => {
-        if (lastRead) {
-            if (sura === lastRead.surah) {
-                // Already on the surah, just scroll
-                const element = document.getElementById(`ayah-${lastRead.ayah}`);
-                if (element) {
-                    element.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                }
-            } else {
-                setSura(lastRead.surah);
+        // Stop whatever is currently playing on the current Surah without overwriting the saved Recent Reading target
+        stopAudio(false);
+        stopTafseerAudio();
+
+        if (suraRef.current === target.surah && loadedSura === target.surah && !loading && ayasRef.current.length > 0) {
+            const ayaObj = ayasRef.current.find(a => a.number === target.ayah) || ayasRef.current.find(a => a.number > 0) || ayasRef.current[0];
+            if (autoPlay && ayaObj) {
+                // Always start the saved recent Ayah cleanly from the beginning (0s)
+                playAudioSequence(ayaObj, target.audioMode, 0);
             }
+            const scrollNum = ayaObj ? ayaObj.number : target.ayah;
+            const element = document.getElementById(`ayah-${scrollNum}`);
+            if (element) {
+                element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        } else {
+            pendingResumeSurahRef.current = target.surah;
+            pendingResumeScrollRef.current = target.ayah;
+            pendingResumePlayRef.current = autoPlay;
+            pendingResumeTimeRef.current = 0;
+            pendingResumeModeRef.current = target.audioMode;
+            setLoadedSura(null);
+            setSura(target.surah);
         }
     };
 
@@ -465,47 +582,71 @@ const QuranReader = () => {
         };
     }, [sura, ayas]);
 
-    // Halt Quran audio when Azan or global sound halt triggers
+    // Halt & save Quran audio when leaving page, hiding/closing tab, Azan, or global sound halt triggers
     useEffect(() => {
         const handleGlobalStop = () => {
-            stopAudio();
-            stopTafseerAudio();
+            stopAudioLatestRef.current(true);
+            stopTafseerLatestRef.current();
+        };
+        const handlePageHide = () => {
+            stopAudioLatestRef.current(true);
+            stopTafseerLatestRef.current();
+        };
+        const handleVisibility = () => {
+            if (document.hidden) {
+                stopAudioLatestRef.current(true);
+                stopTafseerLatestRef.current();
+            }
         };
         window.addEventListener('app:stop_all_audio', handleGlobalStop);
+        window.addEventListener('pagehide', handlePageHide);
+        window.addEventListener('beforeunload', handlePageHide);
+        document.addEventListener('visibilitychange', handleVisibility);
         return () => {
             window.removeEventListener('app:stop_all_audio', handleGlobalStop);
+            window.removeEventListener('pagehide', handlePageHide);
+            window.removeEventListener('beforeunload', handlePageHide);
+            document.removeEventListener('visibilitychange', handleVisibility);
+            stopAudioLatestRef.current(true);
+            stopTafseerLatestRef.current();
         };
     }, []);
 
     useEffect(() => {
+        const reqId = ++fetchReqIdRef.current;
+        const targetSurahNum = sura;
         const fetchSura = async () => {
             setLoading(true);
+            setLoadedSura(null);
             setTafseerOpen(null);
-            stopAudio();
+            // Do not overwrite lastRead while switching to a pending Resume & Play target
+            stopAudio(pendingResumeScrollRef.current === null);
             stopTafseerAudio();
 
             // Set basic surahInfo immediately from bundled metadata so header is never blank
-            const meta = (surahListData as SurahInfo[]).find(s => s.number === sura) || (surahListData as SurahInfo[])[sura - 1];
+            const meta = (surahListData as SurahInfo[]).find(s => s.number === targetSurahNum) || (surahListData as SurahInfo[])[targetSurahNum - 1];
             if (meta) {
                 setSurahInfo(meta);
             }
 
             // Check Local Storage First
-            const localData = localStorage.getItem(`surah_${sura}_data`);
+            const localData = localStorage.getItem(`surah_${targetSurahNum}_data`);
             if (localData) {
                 try {
                     const parsed = JSON.parse(localData);
                     // Validate that we have the necessary info
                     if (parsed.surahInfo && parsed.surahInfo.englishName && parsed.ayas && parsed.ayas.length > 0) {
+                        if (reqId !== fetchReqIdRef.current) return;
                         setSurahInfo(parsed.surahInfo);
                         setAyas(parsed.ayas);
+                        setLoadedSura(targetSurahNum);
                         setLoading(false);
                         return;
                     } else {
-                        localStorage.removeItem(`surah_${sura}_data`);
+                        localStorage.removeItem(`surah_${targetSurahNum}_data`);
                     }
                 } catch (e) {
-                    localStorage.removeItem(`surah_${sura}_data`);
+                    localStorage.removeItem(`surah_${targetSurahNum}_data`);
                 }
             }
 
@@ -667,9 +808,12 @@ const QuranReader = () => {
                 }
             }
 
+            if (reqId !== fetchReqIdRef.current) return;
+
             if (loadedAyahs && loadedAyahs.length > 0) {
                 if (loadedSurahInfo) setSurahInfo(loadedSurahInfo);
                 setAyas(loadedAyahs);
+                setLoadedSura(targetSurahNum);
                 addPoints(10);
             } else {
                 if (isOffline) {
@@ -681,7 +825,8 @@ const QuranReader = () => {
 
             // Try to fetch static data
             try {
-                const staticRes = await fetch(`/quran-data/${sura}.json`);
+                const staticRes = await fetch(`/quran-data/${targetSurahNum}.json`);
+                if (reqId !== fetchReqIdRef.current) return;
                 if (staticRes.ok) {
                     const staticData = await staticRes.json();
                     setStaticSurahData(staticData);
@@ -689,9 +834,9 @@ const QuranReader = () => {
                     setStaticSurahData(null);
                 }
             } catch {
-                setStaticSurahData(null);
+                if (reqId === fetchReqIdRef.current) setStaticSurahData(null);
             } finally {
-                setLoading(false);
+                if (reqId === fetchReqIdRef.current) setLoading(false);
             }
         };
         fetchSura();
@@ -811,17 +956,25 @@ const QuranReader = () => {
         return tracks;
     };
 
-    // Immediate and complete audio halt: cancels any pending async steps and stops active element immediately
-    const stopAudio = () => {
+    // Immediate and complete audio halt: saves active ayah position, cancels pending async steps, and stops element immediately
+    const stopAudio = (shouldSave = true) => {
+        // 0. Save exact current ayah & timestamp before tearing down audio element
+        if (shouldSave && playingAyaRef.current !== null) {
+            const currentSec = audioRef.current?.currentTime || 0;
+            saveLastRead(playingAyaRef.current, currentSec, audioModeRef.current);
+        }
+
         // 1. Invalidate any in-flight playback sessions so async callbacks abort immediately
         playbackSessionIdRef.current += 1;
 
         // 2. Halt and clear current audio element
         if (audioRef.current) {
-            audioRef.current.pause();
-            audioRef.current.onended = null;
-            audioRef.current.onerror = null;
-            audioRef.current.src = '';
+            try {
+                audioRef.current.pause();
+                audioRef.current.onended = null;
+                audioRef.current.onerror = null;
+                audioRef.current.src = '';
+            } catch {}
             audioRef.current = null;
         }
 
@@ -833,7 +986,8 @@ const QuranReader = () => {
             activeBlobUrlRef.current = null;
         }
 
-        // 4. Cancel any speech synthesis / tafseer speech
+        // 4. Cancel any AI voice / speech synthesis / tafseer speech
+        stopCurrentAiVoice();
         try {
             if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
                 window.speechSynthesis.cancel();
@@ -841,27 +995,32 @@ const QuranReader = () => {
         } catch {}
 
         if (tafseerAudioRef.current) {
-            tafseerAudioRef.current.pause();
-            tafseerAudioRef.current.onended = null;
-            tafseerAudioRef.current.onerror = null;
-            tafseerAudioRef.current.src = '';
+            try {
+                tafseerAudioRef.current.pause();
+                tafseerAudioRef.current.onended = null;
+                tafseerAudioRef.current.onerror = null;
+                tafseerAudioRef.current.src = '';
+            } catch {}
             tafseerAudioRef.current = null;
         }
 
+        playingAyaRef.current = null;
         setAudio(null);
         setPlayingAya(null);
         setAudioQueue([]);
         setCurrentQueueIndex(0);
         setCurrentTrackType(null);
     };
+    stopAudioLatestRef.current = stopAudio;
 
-    // Play next track in sequence with rock-solid session check
+    // Play next track in sequence with rock-solid session check (strictly ONE ayah at a time)
     const playTrackAt = async (
         tracks: AudioTrack[],
         index: number,
         ayahNumber: number,
         sessionId: number,
-        activeMode: AudioMode
+        activeMode: AudioMode,
+        resumeAtTime = 0
     ) => {
         // If user switched or stopped audio, immediately abort!
         if (sessionId !== playbackSessionIdRef.current) return;
@@ -872,16 +1031,17 @@ const QuranReader = () => {
 
             // If auto-advance is enabled, automatically start next ayah!
             if (autoPlayNext) {
-                const currentIdx = ayas.findIndex(a => a.number === ayahNumber);
-                if (currentIdx !== -1 && currentIdx + 1 < ayas.length) {
-                    const nextAyah = ayas[currentIdx + 1];
+                const liveAyas = ayasRef.current;
+                const currentIdx = liveAyas.findIndex(a => a.number === ayahNumber);
+                if (currentIdx !== -1 && currentIdx + 1 < liveAyas.length) {
+                    const nextAyah = liveAyas[currentIdx + 1];
                     // Immediate seamless transition to next ayah
-                    playAudioSequence(nextAyah, activeMode);
+                    playAudioSequence(nextAyah, activeMode, 0);
                     return;
                 }
             }
 
-            stopAudio();
+            stopAudio(true);
             return;
         }
 
@@ -921,22 +1081,37 @@ const QuranReader = () => {
 
         // Ensure previous audio is completely dead
         if (audioRef.current) {
-            audioRef.current.pause();
-            audioRef.current.onended = null;
-            audioRef.current.onerror = null;
-            audioRef.current.src = '';
+            try {
+                audioRef.current.pause();
+                audioRef.current.onended = null;
+                audioRef.current.onerror = null;
+                audioRef.current.src = '';
+            } catch {}
             audioRef.current = null;
         }
 
         if (!playUrl || typeof playUrl !== 'string' || !playUrl.trim()) {
             if (sessionId !== playbackSessionIdRef.current) return;
-            playTrackAt(tracks, index + 1, ayahNumber, sessionId, activeMode);
+            playTrackAt(tracks, index + 1, ayahNumber, sessionId, activeMode, 0);
             return;
         }
 
         const newAudio = new Audio(playUrl);
         audioRef.current = newAudio;
         setAudio(newAudio);
+
+        if (index === 0 && resumeAtTime > 0.5) {
+            const seekWhenReady = () => {
+                if (sessionId !== playbackSessionIdRef.current) return;
+                try {
+                    if (Number.isFinite(newAudio.duration) && resumeAtTime < newAudio.duration - 0.3) {
+                        newAudio.currentTime = resumeAtTime;
+                    }
+                } catch {}
+            };
+            if (newAudio.readyState >= 1) seekWhenReady();
+            else newAudio.addEventListener('loadedmetadata', seekWhenReady, { once: true });
+        }
 
         const cleanup = () => {
             if (isBlobUrl) {
@@ -952,7 +1127,7 @@ const QuranReader = () => {
         newAudio.onended = () => {
             cleanup();
             if (sessionId !== playbackSessionIdRef.current) return;
-            playTrackAt(tracks, index + 1, ayahNumber, sessionId, activeMode);
+            playTrackAt(tracks, index + 1, ayahNumber, sessionId, activeMode, 0);
         };
 
         newAudio.onerror = (e) => {
@@ -960,7 +1135,7 @@ const QuranReader = () => {
             cleanup();
             if (sessionId !== playbackSessionIdRef.current) return;
             // Advance to next track
-            playTrackAt(tracks, index + 1, ayahNumber, sessionId, activeMode);
+            playTrackAt(tracks, index + 1, ayahNumber, sessionId, activeMode, 0);
         };
 
         try {
@@ -969,24 +1144,26 @@ const QuranReader = () => {
             if (sessionId !== playbackSessionIdRef.current) return;
             console.warn("Play() rejected:", e);
             cleanup();
-            playTrackAt(tracks, index + 1, ayahNumber, sessionId, activeMode);
+            playTrackAt(tracks, index + 1, ayahNumber, sessionId, activeMode, 0);
         }
     };
 
-    // Primary audio playback launcher - immediately halts any prior playback
-    const playAudioSequence = (aya: Aya, explicitMode?: AudioMode) => {
-        const targetMode = explicitMode || audioMode;
+    // Primary audio playback launcher - immediately halts any prior playback (only ONE ayah can ever play at a time)
+    const playAudioSequence = (aya: Aya, explicitMode?: AudioMode, resumeAtTime = 0) => {
+        const targetMode = explicitMode || audioModeRef.current;
 
-        // If clicking the same ayah with same active track while it's playing, toggle pause/stop
-        if (playingAya === aya.number && (explicitMode === undefined || explicitMode === audioMode)) {
-            stopAudio();
+        // If clicking the same ayah with same active track while it's playing (and not an explicit resume), pause/stop & save exact time
+        if (resumeAtTime === 0 && playingAyaRef.current === aya.number && (explicitMode === undefined || explicitMode === audioModeRef.current)) {
+            stopAudio(true);
             return;
         }
 
-        // CRITICAL: Stop previous audio IMMEDIATELY before starting the new one
-        stopAudio();
+        // CRITICAL: Stop ALL previous audio & AI voice IMMEDIATELY before starting the new one
+        stopAudio(false);
         stopTafseerAudio();
+        stopCurrentAiVoice();
 
+        audioModeRef.current = targetMode;
         setAudioMode(targetMode);
         try { localStorage.setItem('quran_audio_mode', targetMode); } catch {}
 
@@ -998,17 +1175,22 @@ const QuranReader = () => {
             else if (targetMode === 'arabic_urdu') msg = "Arabic & Urdu audio not available for this Ayah.";
             else if (targetMode === 'full') msg = "Audio recitation tracks not available for this Ayah.";
             showToast(msg);
+            playingAyaRef.current = null;
             setPlayingAya(null);
             return;
         }
 
+        // Save position immediately so closing tab/page preserves exact Surah & Ayah
+        saveLastRead(aya.number, resumeAtTime, targetMode);
+
         const sessionId = ++playbackSessionIdRef.current;
+        playingAyaRef.current = aya.number;
         setPlayingAya(aya.number);
         setAudioQueue(tracks.map(t => t.url));
         setCurrentQueueIndex(0);
         setCurrentTrackType(tracks[0].type);
 
-        playTrackAt(tracks, 0, aya.number, sessionId, targetMode);
+        playTrackAt(tracks, 0, aya.number, sessionId, targetMode, resumeAtTime);
     };
 
     const playNextAyah = () => {
@@ -1174,6 +1356,7 @@ const QuranReader = () => {
         setPlayingSectionKey(null);
         currentUtteranceRef.current = null;
     };
+    stopTafseerLatestRef.current = stopTafseerAudio;
 
     const fetchTafseer = async (aya: Aya) => {
         // Immediately pause and halt any active Quran audio playback
@@ -1343,32 +1526,11 @@ const QuranReader = () => {
             <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
                 
                 {/* Sidebar: Search & Navigation */}
-                <div className="lg:col-span-3 lg:sticky lg:top-4 z-40">
+                <div className="lg:col-span-3 lg:sticky lg:top-4 z-40 space-y-4">
                     <div className="bg-white p-6 rounded-3xl shadow-xl border-4 border-sky-200 relative overflow-hidden">
                         <div className="absolute top-0 right-0 w-32 h-32 bg-sky-100 rounded-full -mr-10 -mt-10 opacity-50 pointer-events-none" />
                         
                         <div className="relative z-10 flex flex-col gap-4">
-                            {/* Recently Read Banner */}
-                            {lastRead && (
-                                <motion.button
-                                    initial={{ opacity: 0, height: 0 }}
-                                    animate={{ opacity: 1, height: 'auto' }}
-                                    onClick={handleContinueReading}
-                                    className="bg-orange-50 text-orange-800 p-3 rounded-2xl flex items-center justify-between w-full border-2 border-orange-100 hover:bg-orange-100 transition-colors group"
-                                >
-                                    <div className="flex items-center gap-3">
-                                        <div className="bg-orange-200 p-2 rounded-xl text-orange-600 group-hover:scale-110 transition-transform">
-                                            <History size={20} strokeWidth={2.5} />
-                                        </div>
-                                        <div className="text-left">
-                                            <p className="text-xs font-black uppercase tracking-wider text-orange-400">Continue</p>
-                                            <p className="font-black text-sm text-slate-700 truncate max-w-[100px]">{lastRead.surahName}</p>
-                                        </div>
-                                    </div>
-                                    <ChevronRight size={20} className="text-orange-400" strokeWidth={3} />
-                                </motion.button>
-                            )}
-
                             {/* Search Bar */}
                             <div className="relative group">
                                 <Search className="absolute left-4 top-3.5 text-sky-400 group-focus-within:text-sky-500 transition-colors" size={24} strokeWidth={3} />
@@ -1405,26 +1567,17 @@ const QuranReader = () => {
                                 )}
                             </div>
 
-                            {/* Navigation & Surah Title Card: Left/Right buttons integrated inside */}
-                            <div className="mt-2 bg-sky-50 p-3 sm:p-4 rounded-2xl border-2 border-sky-100 flex items-center justify-between gap-3 shadow-sm">
-                                <button 
-                                    onClick={() => setSura(Math.max(1, sura - 1))}
-                                    disabled={sura === 1}
-                                    className="p-2.5 sm:p-3 bg-white text-sky-600 rounded-xl hover:bg-sky-100 disabled:opacity-30 disabled:cursor-not-allowed transition shadow-sm border border-sky-200 active:scale-95 flex-shrink-0"
-                                    title="Previous Surah"
-                                >
-                                    <ChevronLeft size={20} strokeWidth={3} />
-                                </button>
-
-                                <div className="text-center flex-1 min-w-0 px-2">
-                                    <div className="inline-flex items-center justify-center gap-2 max-w-full">
-                                        <h1 className="text-xl sm:text-2xl font-black text-slate-800 drop-shadow-sm truncate">
+                            {/* Navigation & Full Surah Title Card */}
+                            <div className="mt-2 bg-sky-50 p-4 rounded-2xl border-2 border-sky-100 space-y-3 shadow-sm">
+                                <div className="text-center space-y-1">
+                                    <div className="flex items-start justify-center gap-2">
+                                        <h1 className="text-xl sm:text-2xl font-black text-slate-800 drop-shadow-sm whitespace-normal break-words leading-tight">
                                             {surahInfo ? `${surahInfo.englishName}` : `Surah ${sura}`}
                                         </h1>
                                         <button
                                             type="button"
                                             onClick={() => toggleSurahBookmark(sura)}
-                                            className={`p-1.5 rounded-xl border-2 transition-all active:scale-95 shrink-0 cursor-pointer ${
+                                            className={`p-1.5 rounded-xl border-2 transition-all active:scale-95 shrink-0 cursor-pointer mt-0.5 ${
                                                 surahBookmarks.includes(sura)
                                                     ? 'bg-rose-500 border-rose-600 text-white shadow-sm'
                                                     : 'bg-white border-sky-200 text-sky-600 hover:bg-rose-50 hover:border-rose-300 hover:text-rose-500'
@@ -1436,23 +1589,77 @@ const QuranReader = () => {
                                         </button>
                                     </div>
                                     {surahInfo && (
-                                        <p className="text-base sm:text-lg text-sky-500 font-black mt-0.5" style={{ fontFamily: 'Traditional Arabic, serif' }}>
+                                        <p className="text-lg sm:text-xl text-sky-600 font-black" style={{ fontFamily: 'Traditional Arabic, serif' }} dir="rtl">
                                             {surahInfo.name}
                                         </p>
                                     )}
                                 </div>
 
-                                <button 
-                                    onClick={() => setSura(Math.min(114, sura + 1))}
-                                    disabled={sura === 114}
-                                    className="p-2.5 sm:p-3 bg-white text-emerald-700 rounded-xl hover:bg-emerald-100 disabled:opacity-30 disabled:cursor-not-allowed transition shadow-sm border border-emerald-200 active:scale-95 flex-shrink-0"
-                                    title="Next Surah"
-                                >
-                                    <ChevronRight size={20} strokeWidth={3} />
-                                </button>
+                                <div className="flex items-center justify-between gap-2 pt-2 border-t border-sky-200/70">
+                                    <button 
+                                        type="button"
+                                        onClick={() => setSura(Math.max(1, sura - 1))}
+                                        disabled={sura === 1}
+                                        className="flex-1 inline-flex items-center justify-center gap-1 py-2 px-3 bg-white text-sky-600 rounded-xl hover:bg-sky-100 disabled:opacity-30 disabled:cursor-not-allowed transition shadow-sm border border-sky-200 active:scale-95 text-xs font-black cursor-pointer"
+                                        title="Previous Surah"
+                                    >
+                                        <ChevronLeft size={16} strokeWidth={3} />
+                                        <span>Prev</span>
+                                    </button>
+                                    <span className="text-[11px] font-black text-sky-800 bg-white/80 px-2.5 py-1 rounded-full border border-sky-200 tabular-nums">
+                                        {sura} / 114
+                                    </span>
+                                    <button 
+                                        type="button"
+                                        onClick={() => setSura(Math.min(114, sura + 1))}
+                                        disabled={sura === 114}
+                                        className="flex-1 inline-flex items-center justify-center gap-1 py-2 px-3 bg-white text-emerald-700 rounded-xl hover:bg-emerald-100 disabled:opacity-30 disabled:cursor-not-allowed transition shadow-sm border border-emerald-200 active:scale-95 text-xs font-black cursor-pointer"
+                                        title="Next Surah"
+                                    >
+                                        <span>Next</span>
+                                        <ChevronRight size={16} strokeWidth={3} />
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     </div>
+
+                    {/* Recent Reading / Resume Card Directly Below Surah Selector */}
+                    {lastRead && (
+                        <motion.div
+                            initial={{ opacity: 0, y: 10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            className="bg-white p-4 sm:p-5 rounded-3xl shadow-xl border-4 border-emerald-200 space-y-3"
+                        >
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-emerald-700">
+                                    <History size={15} strokeWidth={2.5} />
+                                    <span>Recent Reading</span>
+                                </span>
+                            </div>
+                            <div className="bg-emerald-50/70 rounded-2xl p-3 border-2 border-emerald-100 flex items-center justify-between gap-2">
+                                <div className="min-w-0">
+                                    <p className="font-black text-sm text-slate-800 truncate">{lastRead.surahName}</p>
+                                    <p className="text-xs font-bold text-emerald-700">
+                                        {lastRead.ayah === 0 ? 'Bismillah' : `Ayah ${lastRead.ayah}`}
+                                    </p>
+                                </div>
+                                {lastRead.arabicName && (
+                                    <p className="font-arabic text-lg text-emerald-800 shrink-0" dir="rtl">
+                                        {lastRead.arabicName}
+                                    </p>
+                                )}
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => handleContinueReading(true)}
+                                className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs sm:text-sm shadow-[0_3px_0_#065f46] active:translate-y-[2px] active:shadow-none transition-all cursor-pointer"
+                            >
+                                <Play size={15} fill="currentColor" />
+                                <span>Resume &amp; Play</span>
+                            </button>
+                        </motion.div>
+                    )}
                 </div>
 
                 {/* Main Content: Ayas List */}
@@ -1587,7 +1794,7 @@ const QuranReader = () => {
                                         <SkipBack size={15} />
                                     </button>
                                     <button
-                                        onClick={stopAudio}
+                                        onClick={() => stopAudio(true)}
                                         className="px-2.5 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-black text-xs flex items-center gap-1 shadow-sm transition-colors"
                                         title="Stop Audio"
                                     >
@@ -1636,44 +1843,6 @@ const QuranReader = () => {
                                             </div>
 
                                             <div className="flex items-center gap-2 flex-wrap">
-                                                {/* Inline Recitation Playback Controls when this verse is active */}
-                                                {isPlayingThisAyah && (
-                                                    <div className="inline-flex items-center gap-1 bg-sky-50 border-2 border-sky-200 rounded-2xl px-2 py-1 shadow-xs">
-                                                        <button
-                                                            type="button"
-                                                            onClick={playPrevAyah}
-                                                            disabled={aya.number <= 1}
-                                                            className="p-1 rounded-xl text-sky-800 hover:bg-sky-200/70 disabled:opacity-30 cursor-pointer"
-                                                            title="Previous Ayah"
-                                                            aria-label="Previous Ayah"
-                                                        >
-                                                            <SkipBack size={14} />
-                                                        </button>
-                                                        <span className="text-[10px] font-black uppercase tracking-wide px-1.5 text-sky-700">
-                                                            {currentTrackType === 'urdu' ? 'Urdu' : currentTrackType === 'english' ? 'English' : 'Arabic'}
-                                                        </span>
-                                                        <button
-                                                            type="button"
-                                                            onClick={stopAudio}
-                                                            className="p-1 rounded-xl text-rose-600 hover:bg-rose-100 cursor-pointer"
-                                                            title="Stop Recitation"
-                                                            aria-label="Stop Recitation"
-                                                        >
-                                                            <StopCircle size={14} />
-                                                        </button>
-                                                        <button
-                                                            type="button"
-                                                            onClick={playNextAyah}
-                                                            disabled={aya.number >= ayas.length}
-                                                            className="p-1 rounded-xl text-sky-800 hover:bg-sky-200/70 disabled:opacity-30 cursor-pointer"
-                                                            title="Next Ayah"
-                                                            aria-label="Next Ayah"
-                                                        >
-                                                            <SkipForward size={14} />
-                                                        </button>
-                                                    </div>
-                                                )}
-
                                                 {/* Play Button */}
                                                 <button
                                                     type="button"

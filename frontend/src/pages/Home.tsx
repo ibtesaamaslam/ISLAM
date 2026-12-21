@@ -3,17 +3,15 @@ import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import {
     BookOpen, MessageCircle, Star, Sparkles, ChevronRight,
-    Heart, GraduationCap, Bookmark, Smile
+    Heart, GraduationCap, Bookmark
 } from 'lucide-react';
 import DailyDhikrWidget from '../components/DailyDhikrWidget';
 import PrayerTimesWidget from '../components/PrayerTimesWidget';
 import DailyWisdom from '../components/DailyWisdom';
-import { useAudience } from '../contexts/AudienceContext';
 import { useGamification } from '../contexts/GamificationContext';
 
 const Home = () => {
-    const { setAudience, isKids } = useAudience();
-    const { streak, lastReadHadith, quranBookmarks, surahBookmarks, hadithBookmarks } = useGamification();
+    const { streak, lastReadHadith, lastReadQuran, lastReadLearn, lastReadDua, quranBookmarks, surahBookmarks, hadithBookmarks } = useGamification();
     const totalSaved = quranBookmarks.length + surahBookmarks.length + hadithBookmarks.length;
 
     return (
@@ -28,7 +26,7 @@ const Home = () => {
 
             <div className="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-8 lg:px-10 py-6">
 
-                {/* Original Header / Brand Pill + Kids/Adults Toggle Stacked Left */}
+                {/* Original Header / Brand Pill */}
                 <div className="flex flex-col items-start gap-3 mb-8 pr-28 sm:pr-44">
                     <motion.header
                         initial={{ y: -30, opacity: 0 }}
@@ -49,28 +47,6 @@ const Home = () => {
                             </div>
                         </div>
                     </motion.header>
-
-                    {/* Kids | Adults Mode Toggle Placed Below Header Pill */}
-                    <div className="inline-flex items-center bg-white/95 rounded-full p-1 border-4 border-white shadow-md">
-                        <button
-                            type="button"
-                            onClick={() => setAudience('kids')}
-                            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-black transition-all cursor-pointer ${
-                                isKids ? 'bg-amber-400 text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
-                            }`}
-                        >
-                            <Smile size={14} /> Kids
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => setAudience('adults')}
-                            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-black transition-all cursor-pointer ${
-                                !isKids ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
-                            }`}
-                        >
-                            <GraduationCap size={14} /> Adults
-                        </button>
-                    </div>
                 </div>
 
                 {/* Compact Original Hero */}
@@ -85,17 +61,11 @@ const Home = () => {
                     </div>
 
                     <h1 className="text-4xl md:text-6xl font-black leading-tight mb-3 text-white drop-shadow-[0_4px_0_rgba(0,0,0,0.12)]">
-                        {isKids ? (
-                            <>Learn Islam the <span className="text-yellow-300">Inspiring Way!</span></>
-                        ) : (
-                            <>Complete <span className="text-yellow-300">Islamic Knowledge</span> Hub</>
-                        )}
+                        Learn Islam the <span className="text-yellow-300">Inspiring Way!</span>
                     </h1>
 
                     <p className="text-base md:text-lg text-blue-950 font-bold mb-6 leading-relaxed max-w-2xl mx-auto bg-white/60 px-5 py-3.5 rounded-3xl backdrop-blur-sm border-2 border-white/80">
-                        {isKids
-                            ? 'Read the Quran, explore true stories from the Prophet (ﷺ), learn kind manners, and grow your Islamic IQ every day.'
-                            : 'Timeless wisdom for real life — reconnect your heart, deepen your understanding, and discover clear, authentic Islamic guidance for your career, family, relationships, and everyday questions.'}
+                        Read the Quran, explore true stories from the Prophet (ﷺ), learn kind manners, and grow your Islamic IQ every day.
                     </p>
 
                     <div className="flex flex-wrap gap-3 justify-center">
@@ -152,22 +122,58 @@ const Home = () => {
                     />
                 </div>
 
-                {/* Last Read Hadith Quick Resume Banner */}
-                {lastReadHadith && (
-                    <Link
-                        to="/hadith"
-                        className="mb-7 flex flex-wrap items-center justify-between gap-3 bg-amber-50/95 px-5 py-3.5 rounded-3xl border-4 border-white shadow-[0_6px_0_rgba(0,0,0,0.08)] hover:-translate-y-0.5 transition-all"
-                    >
-                        <div className="min-w-0">
-                            <span className="text-[11px] font-black uppercase text-amber-800">
-                                Continue Reading · {lastReadHadith.header} #{lastReadHadith.hadithNumber}
-                            </span>
-                            <p className="text-sm font-bold text-slate-800 truncate">
-                                “{lastReadHadith.englishSnippet}”
-                            </p>
-                        </div>
-                        <span className="text-xs font-black text-emerald-700 shrink-0">Resume Hadith →</span>
-                    </Link>
+                {/* Recent Reading Quick Resume Strip */}
+                {(lastReadQuran || lastReadHadith || lastReadLearn || lastReadDua) && (
+                    <div className="mb-7 grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                        {lastReadQuran && (
+                            <Link
+                                to="/quran?resume=1"
+                                className="flex items-center justify-between gap-2 bg-emerald-50/95 px-4 py-3 rounded-2xl border-4 border-white shadow-[0_5px_0_rgba(0,0,0,0.08)] hover:-translate-y-0.5 transition-all"
+                            >
+                                <div className="min-w-0">
+                                    <span className="text-[10px] font-black uppercase text-emerald-800 block">Resume Quran</span>
+                                    <p className="text-xs font-black text-slate-800 truncate">{lastReadQuran.surahName} · Ayah {lastReadQuran.ayah}</p>
+                                </div>
+                                <ChevronRight size={16} className="text-emerald-700 shrink-0" />
+                            </Link>
+                        )}
+                        {lastReadHadith && (
+                            <Link
+                                to="/hadith?resume=1"
+                                className="flex items-center justify-between gap-2 bg-amber-50/95 px-4 py-3 rounded-2xl border-4 border-white shadow-[0_5px_0_rgba(0,0,0,0.08)] hover:-translate-y-0.5 transition-all"
+                            >
+                                <div className="min-w-0">
+                                    <span className="text-[10px] font-black uppercase text-amber-800 block">Resume Hadith</span>
+                                    <p className="text-xs font-black text-slate-800 truncate">{lastReadHadith.header} #{lastReadHadith.hadithNumber}</p>
+                                </div>
+                                <ChevronRight size={16} className="text-amber-700 shrink-0" />
+                            </Link>
+                        )}
+                        {lastReadLearn && (
+                            <Link
+                                to={`/learn?tab=${lastReadLearn.tab}&resume=${encodeURIComponent(lastReadLearn.id)}`}
+                                className="flex items-center justify-between gap-2 bg-purple-50/95 px-4 py-3 rounded-2xl border-4 border-white shadow-[0_5px_0_rgba(0,0,0,0.08)] hover:-translate-y-0.5 transition-all"
+                            >
+                                <div className="min-w-0">
+                                    <span className="text-[10px] font-black uppercase text-purple-800 block">Resume {lastReadLearn.sectionLabel}</span>
+                                    <p className="text-xs font-black text-slate-800 truncate">{lastReadLearn.title}</p>
+                                </div>
+                                <ChevronRight size={16} className="text-purple-700 shrink-0" />
+                            </Link>
+                        )}
+                        {lastReadDua && (
+                            <Link
+                                to={`/duas?resume=${encodeURIComponent(lastReadDua.id)}`}
+                                className="flex items-center justify-between gap-2 bg-rose-50/95 px-4 py-3 rounded-2xl border-4 border-white shadow-[0_5px_0_rgba(0,0,0,0.08)] hover:-translate-y-0.5 transition-all"
+                            >
+                                <div className="min-w-0">
+                                    <span className="text-[10px] font-black uppercase text-rose-800 block">Resume Dua</span>
+                                    <p className="text-xs font-black text-slate-800 truncate">{lastReadDua.title}</p>
+                                </div>
+                                <ChevronRight size={16} className="text-rose-700 shrink-0" />
+                            </Link>
+                        )}
+                    </div>
                 )}
 
                 {/* Compact 6-Prayer Strip (includes Jummah) */}

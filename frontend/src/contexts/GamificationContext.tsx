@@ -13,6 +13,34 @@ export interface SavedHadithRef {
     timestamp: number;
 }
 
+export interface SavedQuranRef {
+    surah: number;
+    ayah: number;
+    surahName: string;
+    arabicName?: string;
+    audioMode?: 'arabic_only' | 'urdu_only' | 'arabic_urdu' | 'full';
+    currentTime?: number;
+    timestamp: number;
+}
+
+export interface SavedLearnRef {
+    id: string;
+    tab: 'seerah' | 'fiqh' | 'morals' | 'sunnah';
+    title: string;
+    sectionLabel: string;
+    eraId?: string;
+    snippet?: string;
+    timestamp: number;
+}
+
+export interface SavedDuaRef {
+    id: string;
+    category: string;
+    title: string;
+    snippet?: string;
+    timestamp: number;
+}
+
 export interface QuizScoreRecord {
     moduleId: string;
     bestScore: number;
@@ -53,6 +81,12 @@ interface GamificationState {
     isHadithBookmarked: (id: string) => boolean;
     lastReadHadith: SavedHadithRef | null;
     setLastReadHadith: (item: Omit<SavedHadithRef, 'timestamp'>) => void;
+    lastReadQuran: SavedQuranRef | null;
+    setLastReadQuran: (item: Omit<SavedQuranRef, 'timestamp'>) => void;
+    lastReadLearn: SavedLearnRef | null;
+    setLastReadLearn: (item: Omit<SavedLearnRef, 'timestamp'>) => void;
+    lastReadDua: SavedDuaRef | null;
+    setLastReadDua: (item: Omit<SavedDuaRef, 'timestamp'>) => void;
 
     // Islamic IQ & Learning Modules
     completedLessons: string[];
@@ -135,6 +169,18 @@ export const GamificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         safeJsonParse<SavedHadithRef | null>('hadith_last_read', null)
     );
 
+    const [lastReadQuran, setLastReadQuranState] = useState<SavedQuranRef | null>(() =>
+        safeJsonParse<SavedQuranRef | null>('quran_last_read', null)
+    );
+
+    const [lastReadLearn, setLastReadLearnState] = useState<SavedLearnRef | null>(() =>
+        safeJsonParse<SavedLearnRef | null>('learn_last_read', null)
+    );
+
+    const [lastReadDua, setLastReadDuaState] = useState<SavedDuaRef | null>(() =>
+        safeJsonParse<SavedDuaRef | null>('dua_last_read', null)
+    );
+
     const [completedLessons, setCompletedLessons] = useState<string[]>(() =>
         safeJsonParse<string[]>('app_completed_lessons', [])
     );
@@ -210,6 +256,24 @@ export const GamificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     }, [lastReadHadith]);
 
     useEffect(() => {
+        try {
+            if (lastReadQuran) localStorage.setItem('quran_last_read', JSON.stringify(lastReadQuran));
+        } catch {}
+    }, [lastReadQuran]);
+
+    useEffect(() => {
+        try {
+            if (lastReadLearn) localStorage.setItem('learn_last_read', JSON.stringify(lastReadLearn));
+        } catch {}
+    }, [lastReadLearn]);
+
+    useEffect(() => {
+        try {
+            if (lastReadDua) localStorage.setItem('dua_last_read', JSON.stringify(lastReadDua));
+        } catch {}
+    }, [lastReadDua]);
+
+    useEffect(() => {
         try { localStorage.setItem('app_completed_lessons', JSON.stringify(completedLessons)); } catch {}
     }, [completedLessons]);
 
@@ -221,12 +285,13 @@ export const GamificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         try { localStorage.setItem('app_ask_topic_count', askTopicCount.toString()); } catch {}
     }, [askTopicCount]);
 
-    // Sync with quran_last_read & quran_bookmarks when returning from QuranReader (which we never modify)
+    // Sync with quran_last_read & quran_bookmarks when returning from QuranReader
     useEffect(() => {
         const syncQuranStorage = () => {
-            const lastRead = safeJsonParse<{ surah?: number } | null>('quran_last_read', null);
+            const lastRead = safeJsonParse<SavedQuranRef | null>('quran_last_read', null);
             if (lastRead?.surah) {
-                setExploredSurahs(prev => (prev.includes(lastRead.surah!) ? prev : [...prev, lastRead.surah!]));
+                setLastReadQuranState(lastRead);
+                setExploredSurahs(prev => (prev.includes(lastRead.surah) ? prev : [...prev, lastRead.surah]));
             }
             const extBookmarks = safeJsonParse<string[]>('quran_bookmarks', []);
             setQuranBookmarks(prev => {
@@ -334,6 +399,23 @@ export const GamificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         setLastReadHadithState({ ...item, timestamp: Date.now() });
     }, []);
 
+    const setLastReadQuran = useCallback((item: Omit<SavedQuranRef, 'timestamp'>) => {
+        const next: SavedQuranRef = { ...item, timestamp: Date.now() };
+        setLastReadQuranState(next);
+        try { localStorage.setItem('quran_last_read', JSON.stringify(next)); } catch {}
+        if (item.surah >= 1 && item.surah <= 114) {
+            setExploredSurahs(prev => (prev.includes(item.surah) ? prev : [...prev, item.surah]));
+        }
+    }, []);
+
+    const setLastReadLearn = useCallback((item: Omit<SavedLearnRef, 'timestamp'>) => {
+        setLastReadLearnState({ ...item, timestamp: Date.now() });
+    }, []);
+
+    const setLastReadDua = useCallback((item: Omit<SavedDuaRef, 'timestamp'>) => {
+        setLastReadDuaState({ ...item, timestamp: Date.now() });
+    }, []);
+
     const markLessonCompleted = useCallback((lessonId: string) => {
         setCompletedLessons(prev => {
             if (prev.includes(lessonId)) return prev;
@@ -415,6 +497,12 @@ export const GamificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
                 isHadithBookmarked,
                 lastReadHadith,
                 setLastReadHadith,
+                lastReadQuran,
+                setLastReadQuran,
+                lastReadLearn,
+                setLastReadLearn,
+                lastReadDua,
+                setLastReadDua,
                 completedLessons,
                 markLessonCompleted,
                 quizRecords,

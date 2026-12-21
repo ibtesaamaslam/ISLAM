@@ -71,10 +71,13 @@ export default function HadithViewer() {
     const [expandedExplainId, setExpandedExplainId] = useState<string | null>(null);
     const [copiedId, setCopiedId] = useState<string | null>(null);
     const activeControllerRef = useRef<VoicePlaybackController | null>(null);
+    const playSessionRef = useRef(0);
+    const hasAutoResumedRef = useRef(false);
 
     const bookMeta = HADITH_BOOKS_INDEX[activeBook];
 
     const stopVoice = () => {
+        playSessionRef.current += 1;
         if (activeControllerRef.current) {
             try { activeControllerRef.current.stop(); } catch {}
             activeControllerRef.current = null;
@@ -158,36 +161,73 @@ export default function HadithViewer() {
             return;
         }
         stopVoice();
+        const session = playSessionRef.current;
         onRecord();
         setPlayingId(id);
 
         try {
-            if (arabic) {
+            if (arabic && playSessionRef.current === session) {
                 setSpeakingStep('1/3 Arabic (عربی)');
                 const c1 = playAiVoice(arabic, { lang: 'ar-SA' });
                 activeControllerRef.current = c1;
                 await c1.promise;
+                if (playSessionRef.current !== session) return;
                 await waitVoicePause(380);
+                if (playSessionRef.current !== session) return;
             }
-            if (urdu) {
+            if (urdu && playSessionRef.current === session) {
                 setSpeakingStep('2/3 Urdu (اردو ترجمہ)');
                 const c2 = playAiVoice('اردو ترجمہ: ' + urdu, { lang: 'ur-PK' });
                 activeControllerRef.current = c2;
                 await c2.promise;
+                if (playSessionRef.current !== session) return;
                 await waitVoicePause(380);
+                if (playSessionRef.current !== session) return;
             }
-            if (english) {
+            if (english && playSessionRef.current === session) {
                 setSpeakingStep('3/3 English');
                 const c3 = playAiVoice('English translation: ' + english, { lang: 'en-GB' });
                 activeControllerRef.current = c3;
                 await c3.promise;
             }
         } finally {
-            setPlayingId(null);
-            setSpeakingStep('');
-            activeControllerRef.current = null;
+            if (playSessionRef.current === session) {
+                setPlayingId(null);
+                setSpeakingStep('');
+                activeControllerRef.current = null;
+            }
         }
     };
+
+    const resumeLastReadHadith = () => {
+        if (!lastReadHadith) return;
+        stopVoice();
+        if (lastReadHadith.id.startsWith('live-')) {
+            const match = lastReadHadith.id.match(/^live-(.+)-(\d+)$/);
+            if (match) {
+                const slug = match[1] as HadithBookSlug;
+                const num = match[2];
+                setMode('books');
+                setActiveBook(slug);
+                setJumpNumber(num);
+                fetchSingleHadith(slug, Number(num)).then(res => {
+                    if (res) setJumpResult(res);
+                });
+            }
+        } else {
+            setMode('topics');
+            setSelectedTopic(lastReadHadith.topic);
+            setSelectedLetter('ALL');
+            setShowOnlySaved(false);
+        }
+    };
+
+    useEffect(() => {
+        if (searchParams.get('resume') === '1' && lastReadHadith && !hasAutoResumedRef.current) {
+            hasAutoResumedRef.current = true;
+            resumeLastReadHadith();
+        }
+    }, [searchParams, lastReadHadith]);
 
     const recordLiveRead = (h: LiveHadithEntry) => {
         const chapterTitle = bookMeta.books.find(b => b.number === activeSection)?.title || h.bookName;
@@ -287,26 +327,6 @@ export default function HadithViewer() {
                             <Bookmark size={14} />
                             <span>Saved ({hadithBookmarks.length})</span>
                         </Link>
-                        <div className="inline-flex rounded-full bg-white p-1 border-2 border-white shadow-sm">
-                            <button
-                                type="button"
-                                onClick={() => setAudience('kids')}
-                                className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black cursor-pointer ${
-                                    isKids ? 'bg-amber-500 text-white' : 'text-slate-600'
-                                }`}
-                            >
-                                <Smile size={13} /> Kids
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setAudience('adults')}
-                                className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black cursor-pointer ${
-                                    !isKids ? 'bg-emerald-600 text-white' : 'text-slate-600'
-                                }`}
-                            >
-                                <GraduationCap size={13} /> Adults
-                            </button>
-                        </div>
                     </div>
                 </div>
 
@@ -358,12 +378,12 @@ export default function HadithViewer() {
                     )}
                 </header>
 
-                {/* Last Read Hadith Quick Resume */}
+                {/* Recent Reading Hadith Quick Resume */}
                 {lastReadHadith && (
                     <div className="bg-amber-50 rounded-3xl p-4 sm:p-5 border-4 border-white shadow-[0_6px_0_rgba(0,0,0,0.08)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div className="min-w-0">
                             <p className="text-xs font-black text-amber-800 flex items-center gap-1.5">
-                                <Clock size={14} /> Last Read: {lastReadHadith.header} #{lastReadHadith.hadithNumber} · {lastReadHadith.topic}
+                                <Clock size={14} /> Recent Reading: {lastReadHadith.header} #{lastReadHadith.hadithNumber} · {lastReadHadith.topic}
                             </p>
                             <p className="text-sm font-bold text-slate-800 truncate mt-0.5">
                                 “{lastReadHadith.englishSnippet}”
@@ -371,25 +391,10 @@ export default function HadithViewer() {
                         </div>
                         <button
                             type="button"
-                            onClick={() => {
-                                if (lastReadHadith.id.startsWith('live-')) {
-                                    const [, slug, num] = lastReadHadith.id.split('-');
-                                    setMode('books');
-                                    setActiveBook(slug as HadithBookSlug);
-                                    setJumpNumber(num);
-                                    fetchSingleHadith(slug as HadithBookSlug, Number(num)).then(res => {
-                                        if (res) setJumpResult(res);
-                                    });
-                                } else {
-                                    setMode('topics');
-                                    setSelectedTopic(lastReadHadith.topic);
-                                    setSelectedLetter('ALL');
-                                    setShowOnlySaved(false);
-                                }
-                            }}
-                            className="shrink-0 px-4 py-2 rounded-full bg-emerald-600 text-white font-black text-xs shadow-[0_3px_0_#065f46] cursor-pointer"
+                            onClick={resumeLastReadHadith}
+                            className="shrink-0 px-4 py-2 rounded-full bg-emerald-600 text-white font-black text-xs shadow-[0_3px_0_#065f46] cursor-pointer hover:bg-emerald-500 transition-colors"
                         >
-                            Resume Reading
+                            Resume Reading →
                         </button>
                     </div>
                 )}

@@ -11,10 +11,12 @@ export const DailyWisdom: React.FC = () => {
     const [isPlaying, setIsPlaying] = useState(false);
     const [showExplanation, setShowExplanation] = useState(false);
     const activeControllerRef = useRef<VoicePlaybackController | null>(null);
+    const playSessionRef = useRef(0);
 
     const currentItem: DailyWisdomItem = dailyWisdomList[currentIndex] || todayData.item;
 
     const stopAudio = () => {
+        playSessionRef.current += 1;
         if (activeControllerRef.current) {
             try { activeControllerRef.current.stop(); } catch {}
             activeControllerRef.current = null;
@@ -24,7 +26,12 @@ export const DailyWisdom: React.FC = () => {
     };
 
     useEffect(() => {
-        return () => stopAudio();
+        const handleGlobalStop = () => stopAudio();
+        window.addEventListener('app:stop_all_audio', handleGlobalStop);
+        return () => {
+            window.removeEventListener('app:stop_all_audio', handleGlobalStop);
+            stopAudio();
+        };
     }, []);
 
     const handlePlay = async () => {
@@ -33,24 +40,31 @@ export const DailyWisdom: React.FC = () => {
             return;
         }
         stopAudio();
+        const session = playSessionRef.current;
         setIsPlaying(true);
         try {
             const c1 = playAiVoice(currentItem.arabic, { lang: 'ar-SA' });
             activeControllerRef.current = c1;
             await c1.promise;
+            if (playSessionRef.current !== session) return;
             await waitVoicePause(380);
+            if (playSessionRef.current !== session) return;
 
             const c2 = playAiVoice('اردو ترجمہ: ' + currentItem.urdu, { lang: 'ur-PK' });
             activeControllerRef.current = c2;
             await c2.promise;
+            if (playSessionRef.current !== session) return;
             await waitVoicePause(380);
+            if (playSessionRef.current !== session) return;
 
             const c3 = playAiVoice('English translation: ' + currentItem.english, { lang: 'en-GB' });
             activeControllerRef.current = c3;
             await c3.promise;
         } finally {
-            setIsPlaying(false);
-            activeControllerRef.current = null;
+            if (playSessionRef.current === session) {
+                setIsPlaying(false);
+                activeControllerRef.current = null;
+            }
         }
     };
 
