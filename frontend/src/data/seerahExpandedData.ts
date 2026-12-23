@@ -5,6 +5,8 @@ import { DEEP_PART2_SUBHEADINGS } from './seerahDeepExpansionPart2';
 import { ENCYCLOPEDIA_CALIPHS_SUBHEADINGS } from './seerahEncyclopediaCaliphs';
 import { ENCYCLOPEDIA_PROPHETIC_SUBHEADINGS } from './seerahEncyclopediaProphetic';
 import { BASE_STORY_POINTS_EN } from './seerahBasePointsMap';
+import { KARBALA_SUBHEADING, KARBALA_QUIZ_ITEMS } from './seerahKarbalaData';
+import { enrichSeerahEnglishStory } from './seerahStoryEnricher';
 
 export interface QuizItem {
     id: string;
@@ -1116,7 +1118,10 @@ export const SEERAH_ERAS: SeerahEra[] = BASE_SEERAH_ERAS.map(era => {
             ...era,
             span: '609–622 CE (13 Years)',
             summary: 'Every major event in Makkah from the first true dreams and Cave Hira through secret & open preaching, persecution, Abyssinia, Hamzah, Umar, the splitting of the moon, boycott, Ta’if, Isra’ & Mi’raj, Aqabah pledges, to the Night of Hijrah and Cave Thawr.',
-            subHeadings: MAKKAH_ERA_SUBHEADINGS,
+            subHeadings: MAKKAH_ERA_SUBHEADINGS.map(sh => ({
+                ...sh,
+                adultDetail: enrichSeerahEnglishStory(sh),
+            })),
         };
     }
     const baseWithPoints = era.subHeadings.map(sh => ({
@@ -1130,8 +1135,20 @@ export const SEERAH_ERAS: SeerahEra[] = BASE_SEERAH_ERAS.map(era => {
         ...(ENCYCLOPEDIA_PROPHETIC_SUBHEADINGS[era.id] || []),
         ...(ENCYCLOPEDIA_CALIPHS_SUBHEADINGS[era.id] || []),
     ];
+    const combinedSubHeadings = era.id === 'era-ghazwat-treaties'
+        ? [...baseWithPoints, ...extras, KARBALA_SUBHEADING]
+        : [...baseWithPoints, ...extras];
+
     return {
         ...era,
-        subHeadings: [...baseWithPoints, ...extras],
+        span: era.id === 'era-ghazwat-treaties' ? '1–61 AH (622–680 CE)' : era.span,
+        summary: era.id === 'era-ghazwat-treaties'
+            ? 'A complete chronological encyclopedia of every major defensive battle (Ghazwah), strategic expedition, truce, peace charter, and the eternal stand of Karbala (61 AH) — recording forces, leaders, ethical rules, outcomes, and enduring lessons.'
+            : era.summary,
+        subHeadings: combinedSubHeadings.map(sh => ({
+            ...sh,
+            adultDetail: enrichSeerahEnglishStory(sh),
+        })),
+        quiz: era.id === 'era-ghazwat-treaties' ? [...era.quiz, ...KARBALA_QUIZ_ITEMS] : era.quiz,
     };
 });

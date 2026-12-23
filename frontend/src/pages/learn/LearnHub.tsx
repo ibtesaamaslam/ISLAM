@@ -2,17 +2,19 @@ import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import {
-    ArrowLeft, CheckCircle2, Smile, GraduationCap, Play, Square,
-    RotateCcw, ChevronDown, ChevronUp, Award, Search, MessageCircle,
-    HelpCircle, X, BookOpen, Shield, Swords, Sparkles, Clock
+    ArrowLeft, CheckCircle2, XCircle, AlertTriangle, Smile, GraduationCap, Play, Square,
+    RotateCcw, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Award, Search, MessageCircle,
+    HelpCircle, X, BookOpen, Shield, Swords, Sparkles, Clock, ScrollText, Sun, ListOrdered
 } from 'lucide-react';
 import { SEERAH_ERAS, QuizItem } from '../../data/seerahExpandedData';
 import { SEERAH_ERAS_URDU, SEERAH_SUB_URDU } from '../../data/seerahUrduMap';
+import { buildSeerahEventQuiz, BilingualQuizQuestion } from '../../data/seerahEventQuizBuilder';
 import { FIQH_CHAPTERS } from '../../data/fiqhExpandedData';
 import { MORALS_LIFE_TOPICS, MORALS_LIFE_CATEGORIES } from '../../data/moralsWayOfLifeData';
 import { WAY_OF_LIFE_ROUTINES } from '../../data/learningModulesData';
-import { useAudience } from '../../contexts/AudienceContext';
 import { useGamification } from '../../contexts/GamificationContext';
+import BilingualEventQuizModal from '../../components/BilingualEventQuizModal';
+import RichNarrativeText from '../../components/RichNarrativeText';
 import { playAiVoiceSequence, stopCurrentAiVoice, VoicePlaybackController } from '../../utils/aiVoice';
 
 type LearnTab = 'seerah' | 'fiqh' | 'morals' | 'sunnah' | 'quizzes';
@@ -68,7 +70,6 @@ export default function LearnHub() {
         (['seerah', 'fiqh', 'morals', 'sunnah', 'quizzes'].includes(rawTab) ? (rawTab as LearnTab) : 'seerah');
 
     const [activeTab, setActiveTab] = useState<LearnTab>(normalizedTab);
-    const { setAudience, isKids } = useAudience();
     const {
         completedLessons,
         markLessonCompleted,
@@ -79,11 +80,22 @@ export default function LearnHub() {
         setLastReadLearn,
     } = useGamification();
 
-    // Seerah filters
+    // Seerah filters & Table of Contents state
     const [selectedEraId, setSelectedEraId] = useState<string>('all');
+    const [activeSeerahEventId, setActiveSeerahEventId] = useState<string | null>(null);
     const [seerahQuery, setSeerahQuery] = useState('');
     const [seerahLang, setSeerahLang] = useState<'en' | 'ur' | 'both'>('both');
     const playSessionRef = useRef(0);
+
+    // Full-screen 20-question bilingual quiz modal for any of the 181 Seerah events
+    const [activeEventQuiz, setActiveEventQuiz] = useState<{
+        shId: string;
+        titleEn: string;
+        titleUr: string;
+        subtitleEn: string;
+        subtitleUr: string;
+        questions: BilingualQuizQuestion[];
+    } | null>(null);
 
     // Fiqh filters
     const [expandedFiqh, setExpandedFiqh] = useState<string | null>(FIQH_CHAPTERS[0].id);
@@ -97,12 +109,13 @@ export default function LearnHub() {
     // Master Quiz Hub filter
     const [quizSectionFilter, setQuizSectionFilter] = useState<string>('All');
 
-    // Inline / Modal Quiz Player State
+    // Inline / Modal Quiz Player State (for Era / Fiqh / Morals / Sunnah quizzes)
     const [modalQuiz, setModalQuiz] = useState<UnifiedQuiz | null>(null);
     const [qIndex, setQIndex] = useState(0);
     const [selectedOption, setSelectedOption] = useState<number | null>(null);
     const [score, setScore] = useState(0);
     const [quizFinished, setQuizFinished] = useState(false);
+    const [showModalExitConfirm, setShowModalExitConfirm] = useState(false);
 
     // Audio
     const [playingId, setPlayingId] = useState<string | null>(null);
@@ -132,6 +145,7 @@ export default function LearnHub() {
     const switchTab = (tab: LearnTab) => {
         stopVoice();
         setActiveTab(tab);
+        setActiveSeerahEventId(null);
         setSearchParams({ tab });
     };
 
@@ -141,6 +155,7 @@ export default function LearnHub() {
         if (target.tab === 'seerah') {
             setSeerahQuery('');
             setSelectedEraId(target.eraId || 'all');
+            setActiveSeerahEventId(target.id);
         } else if (target.tab === 'fiqh') {
             setFiqhQuery('');
             const ownerChapter = FIQH_CHAPTERS.find(ch => ch.subHeadings.some(s => s.id === target.id));
@@ -153,7 +168,7 @@ export default function LearnHub() {
         window.setTimeout(() => {
             const el = document.getElementById(`learn-card-${target.id}`);
             if (el) {
-                el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                el.scrollIntoView({ behavior: 'smooth', block: 'start' });
             }
         }, 180);
     };
@@ -287,64 +302,111 @@ export default function LearnHub() {
         setSelectedOption(null);
         setScore(0);
         setQuizFinished(false);
+        setShowModalExitConfirm(false);
+    };
+
+    const normalizeSearchText = (text: string): string =>
+        text
+            .toLowerCase()
+            .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
+            .replace(/['’‘`´]/g, '')
+            .replace(/[^\p{L}\p{M}\p{N}\s]+/gu, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+
+    const matchesAllTokens = (rawQuery: string, fields: Array<string | undefined | null>): boolean => {
+        const tokens = normalizeSearchText(rawQuery).split(' ').filter(Boolean);
+        if (tokens.length === 0) return true;
+        const haystack = normalizeSearchText(fields.filter(Boolean).join(' '));
+        return tokens.every(token => haystack.includes(token));
     };
 
     const filteredEras = useMemo(() => {
         const rawQ = seerahQuery.trim();
-        const q = rawQ.toLowerCase();
+        const isSearching = rawQ.length > 0;
         return SEERAH_ERAS
-            .filter(era => selectedEraId === 'all' || era.id === selectedEraId)
+            // While actively searching, search across ALL 10 eras automatically so no result is hidden
+            .filter(era => isSearching || selectedEraId === 'all' || era.id === selectedEraId)
             .map(era => {
                 const eraUr = SEERAH_ERAS_URDU[era.id];
+                const matchingSubs = !isSearching ? era.subHeadings : era.subHeadings.filter(sh => {
+                    const shUr = SEERAH_SUB_URDU[sh.id];
+                    return matchesAllTokens(rawQ, [
+                        sh.title,
+                        sh.arabicLabel,
+                        sh.adultDetail,
+                        sh.kidsStory,
+                        sh.category,
+                        sh.year,
+                        sh.reference,
+                        ...(sh.storyPoints || []),
+                        ...(sh.lessons || []),
+                        shUr?.title,
+                        shUr?.detail,
+                        ...(shUr?.storyPoints || []),
+                        ...(shUr?.lessons || []),
+                    ]);
+                });
+                // If query didn't match any individual event's own context, allow matching the era heading itself
+                const eraHeadingMatch = isSearching && matchingSubs.length === 0 && matchesAllTokens(rawQ, [
+                    era.title,
+                    era.shortLabel,
+                    era.span,
+                    era.arabicTitle,
+                    eraUr?.title,
+                    eraUr?.shortLabel,
+                ]);
                 return {
                     ...era,
-                    subHeadings: !q ? era.subHeadings : era.subHeadings.filter(sh => {
-                        const shUr = SEERAH_SUB_URDU[sh.id];
-                        return (
-                            sh.title.toLowerCase().includes(q) ||
-                            sh.adultDetail.toLowerCase().includes(q) ||
-                            sh.kidsStory.toLowerCase().includes(q) ||
-                            sh.category.toLowerCase().includes(q) ||
-                            sh.year.toLowerCase().includes(q) ||
-                            Boolean(sh.storyPoints?.some(pt => pt.toLowerCase().includes(q))) ||
-                            era.title.toLowerCase().includes(q) ||
-                            Boolean(eraUr && (eraUr.title.includes(rawQ) || eraUr.summary.includes(rawQ))) ||
-                            Boolean(shUr && (shUr.title.includes(rawQ) || shUr.detail.includes(rawQ) || shUr.storyPoints?.some(pt => pt.includes(rawQ))))
-                        );
-                    }),
+                    subHeadings: eraHeadingMatch ? era.subHeadings : matchingSubs,
                 };
             })
             .filter(era => era.subHeadings.length > 0);
     }, [selectedEraId, seerahQuery]);
 
     const filteredFiqh = useMemo(() => {
-        const q = fiqhQuery.trim().toLowerCase();
-        if (!q) return FIQH_CHAPTERS;
+        const rawQ = fiqhQuery.trim();
+        if (!rawQ) return FIQH_CHAPTERS;
         return FIQH_CHAPTERS.filter(ch =>
-            ch.title.toLowerCase().includes(q) ||
-            ch.subtitle.toLowerCase().includes(q) ||
-            ch.overviewAdult.toLowerCase().includes(q) ||
-            ch.subHeadings.some(s =>
-                s.heading.toLowerCase().includes(q) ||
-                s.adultDetail.toLowerCase().includes(q) ||
-                s.bulletPoints.some(bp => bp.toLowerCase().includes(q))
-            )
+            matchesAllTokens(rawQ, [
+                ch.title,
+                ch.subtitle,
+                ch.arabicTerm,
+                ch.evidence,
+                ch.overviewAdult,
+                ch.overviewKids,
+                ...ch.subHeadings.flatMap(s => [
+                    s.heading,
+                    s.arabicSub,
+                    s.adultDetail,
+                    s.kidsNote,
+                    ...s.bulletPoints,
+                    s.schools?.hanafi,
+                    s.schools?.maliki,
+                    s.schools?.shafii,
+                    s.schools?.hanbali,
+                ]),
+            ])
         );
     }, [fiqhQuery]);
 
     const filteredMorals = useMemo(() => {
-        const q = moralsQuery.trim().toLowerCase();
+        const rawQ = moralsQuery.trim();
         return MORALS_LIFE_TOPICS.filter(topic => {
             if (moralsCategory !== 'All' && topic.category !== moralsCategory) return false;
-            if (!q) return true;
-            return (
-                topic.title.toLowerCase().includes(q) ||
-                topic.category.toLowerCase().includes(q) ||
-                topic.adultGuide.toLowerCase().includes(q) ||
-                topic.kidsGuide.toLowerCase().includes(q) ||
-                topic.urduSummary.includes(moralsQuery.trim()) ||
-                topic.subHeadings.some(sh => sh.heading.toLowerCase().includes(q) || sh.content.toLowerCase().includes(q))
-            );
+            if (!rawQ) return true;
+            return matchesAllTokens(rawQ, [
+                topic.title,
+                topic.category,
+                topic.arabicConcept,
+                topic.adultGuide,
+                topic.kidsGuide,
+                topic.urduSummary,
+                topic.evidence,
+                topic.fiqhNote,
+                topic.actionStep,
+                ...topic.subHeadings.flatMap(sh => [sh.heading, sh.content]),
+            ]);
         });
     }, [moralsCategory, moralsQuery]);
 
@@ -359,12 +421,60 @@ export default function LearnHub() {
         MORALS_LIFE_TOPICS.length +
         WAY_OF_LIFE_ROUTINES.length;
 
-    const tabs: { id: LearnTab; label: string }[] = [
-        { id: 'seerah', label: 'Seerah Timeline' },
-        { id: 'fiqh', label: 'Fiqh Basics' },
-        { id: 'morals', label: 'Morals & Way of Life' },
-        { id: 'sunnah', label: 'Daily Sunnah' },
-        { id: 'quizzes', label: 'Islamic IQ Quizzes' },
+    const tabs: {
+        id: LearnTab;
+        label: string;
+        desc: string;
+        icon: React.ReactNode;
+        iconBg: string;
+        activeRing: string;
+        activeTitle: string;
+    }[] = [
+        {
+            id: 'seerah',
+            label: 'Seerah Timeline',
+            desc: 'Prophetic eras, battles, treaties, Caliphs & Karbala.',
+            icon: <ScrollText size={26} className="text-white" />,
+            iconBg: 'bg-emerald-500',
+            activeRing: 'border-emerald-500 ring-4 ring-emerald-200 bg-emerald-50/60',
+            activeTitle: 'text-emerald-700',
+        },
+        {
+            id: 'fiqh',
+            label: 'Fiqh Basics',
+            desc: 'Worship, Salah, Zakat, fasting & 4 Sunni schools.',
+            icon: <Shield size={26} className="text-white" />,
+            iconBg: 'bg-sky-500',
+            activeRing: 'border-sky-500 ring-4 ring-sky-200 bg-sky-50/60',
+            activeTitle: 'text-sky-700',
+        },
+        {
+            id: 'morals',
+            label: 'Morals & Way of Life',
+            desc: 'Character, family, social ethics, career & daily choices.',
+            icon: <Sparkles size={26} className="text-white" />,
+            iconBg: 'bg-purple-500',
+            activeRing: 'border-purple-500 ring-4 ring-purple-200 bg-purple-50/60',
+            activeTitle: 'text-purple-700',
+        },
+        {
+            id: 'sunnah',
+            label: 'Daily Sunnah',
+            desc: 'Morning, dining, greetings & sleeping prophetic habits.',
+            icon: <Sun size={26} className="text-white" />,
+            iconBg: 'bg-amber-500',
+            activeRing: 'border-amber-500 ring-4 ring-amber-200 bg-amber-50/60',
+            activeTitle: 'text-amber-700',
+        },
+        {
+            id: 'quizzes',
+            label: 'Islamic IQ Quizzes',
+            desc: 'Era tests, chapter exams & full Islamic IQ mastery.',
+            icon: <GraduationCap size={26} className="text-white" />,
+            iconBg: 'bg-rose-500',
+            activeRing: 'border-rose-500 ring-4 ring-rose-200 bg-rose-50/60',
+            activeTitle: 'text-rose-700',
+        },
     ];
 
     return (
@@ -397,22 +507,37 @@ export default function LearnHub() {
                     </p>
                 </header>
 
-                {/* Primary Section Tabs */}
-                <div className="flex flex-wrap gap-2">
-                    {tabs.map(tab => (
-                        <button
-                            key={tab.id}
-                            type="button"
-                            onClick={() => switchTab(tab.id)}
-                            className={`px-4 py-2.5 rounded-full text-xs sm:text-sm font-black border-2 transition-all cursor-pointer shadow-sm ${
-                                activeTab === tab.id
-                                    ? 'bg-emerald-600 text-white border-emerald-400'
-                                    : 'bg-white text-slate-700 border-white hover:bg-amber-50'
-                            }`}
-                        >
-                            {tab.label}
-                        </button>
-                    ))}
+                {/* 5 Distinct Colored Learn Boxes — Matching Home 5-Card Design */}
+                <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                    {tabs.map(tab => {
+                        const isActive = activeTab === tab.id;
+                        return (
+                            <button
+                                key={tab.id}
+                                type="button"
+                                onClick={() => switchTab(tab.id)}
+                                className={`group text-left rounded-[2rem] p-5 border-4 transition-all duration-200 cursor-pointer flex flex-col gap-3 shadow-[0_8px_0_rgba(0,0,0,0.08)] hover:-translate-y-1 active:translate-y-0.5 active:shadow-[0_4px_0_rgba(0,0,0,0.08)] ${
+                                    isActive
+                                        ? tab.activeRing
+                                        : 'bg-white border-white hover:border-slate-100'
+                                }`}
+                            >
+                                <div className={`w-12 h-12 rounded-2xl ${tab.iconBg} flex items-center justify-center shadow-[0_4px_0_rgba(0,0,0,0.14)] shrink-0`}>
+                                    {tab.icon}
+                                </div>
+                                <div className="space-y-1">
+                                    <h2 className={`text-base sm:text-lg font-black leading-tight transition-colors ${
+                                        isActive ? tab.activeTitle : 'text-slate-900 group-hover:text-slate-700'
+                                    }`}>
+                                        {tab.label}
+                                    </h2>
+                                    <p className="text-xs font-bold text-slate-600 leading-relaxed">
+                                        {tab.desc}
+                                    </p>
+                                </div>
+                            </button>
+                        );
+                    })}
                 </div>
 
                 {/* Recent Reading Resume Button */}
@@ -445,8 +570,11 @@ export default function LearnHub() {
                                     <input
                                         type="text"
                                         value={seerahQuery}
-                                        onChange={(e) => setSeerahQuery(e.target.value)}
-                                        placeholder="Search Badr, Uhud, Khandaq, Hudaybiyyah, Tabuk, Abu Bakr, Umar, Uthman, Ali, یا اردو میں تلاش کریں..."
+                                        onChange={(e) => {
+                                            setSeerahQuery(e.target.value);
+                                            setActiveSeerahEventId(null);
+                                        }}
+                                        placeholder="Search Badr, Uhud, Khandaq, Karbala, Hudaybiyyah, Tabuk, Abu Bakr, Umar, Uthman, Ali, یا اردو میں تلاش کریں..."
                                         className="w-full pl-10 pr-4 py-2.5 rounded-2xl border-2 border-slate-200 bg-slate-50 font-bold text-sm focus:outline-none focus:border-emerald-500"
                                     />
                                 </div>
@@ -487,6 +615,8 @@ export default function LearnHub() {
                                     onClick={() => {
                                         stopVoice();
                                         setSelectedEraId('all');
+                                        setActiveSeerahEventId(null);
+                                        setSeerahQuery('');
                                     }}
                                     className={`px-3 py-2.5 rounded-2xl border-2 text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
                                         selectedEraId === 'all'
@@ -508,6 +638,8 @@ export default function LearnHub() {
                                             type="button"
                                             onClick={() => {
                                                 setSelectedEraId(era.id);
+                                                setActiveSeerahEventId(null);
+                                                setSeerahQuery('');
                                                 const urduEraSpeech = eraUr ? `${eraUr.title}۔ ${eraUr.summary}` : undefined;
                                                 const englishEraSpeech = `${era.title}. ${era.summary}`;
                                                 handlePlayText(`era-banner-${era.id}`, era.arabicTitle, urduEraSpeech, englishEraSpeech, {
@@ -516,7 +648,7 @@ export default function LearnHub() {
                                                     sectionLabel: era.shortLabel,
                                                     eraId: era.id,
                                                     snippet: era.summary.slice(0, 120),
-                                                }, 'en');
+                                                }, 'ur');
                                             }}
                                             className={`px-3 py-2.5 rounded-2xl border-2 text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
                                                 active
@@ -550,20 +682,19 @@ export default function LearnHub() {
                             const isEraBannerPlaying = playingId === eraBannerAudioId;
                             const eraUrduSpeech = eraUr ? `${eraUr.title}۔ ${eraUr.summary}` : undefined;
                             const eraEnglishSpeech = `${era.title}. ${era.summary}`;
-                            const eraQuizObj: UnifiedQuiz = {
-                                id: `quiz-${era.id}`,
-                                section: 'Seerah',
-                                title: `${era.shortLabel} Quiz`,
-                                subtitle: era.title,
-                                questions: era.quiz,
-                            };
-                            const eraQuizRec = quizRecords[eraQuizObj.id];
                             return (
                                 <section key={era.id} className="space-y-4">
-                                    {/* Distinct Era Banner Sub-Heading */}
+                                    {/* Distinct Era Banner Sub-Heading — Clicking banner ALWAYS plays Urdu; English button stays available */}
                                     <div
                                         id={eraBannerAudioId}
-                                        className={`bg-gradient-to-r from-emerald-700 to-teal-600 text-white rounded-[2rem] p-6 border-4 transition-all duration-300 space-y-3 scroll-mt-24 ${
+                                        onClick={() => handlePlayText(eraBannerAudioId, era.arabicTitle, eraUrduSpeech, eraEnglishSpeech, {
+                                            tab: 'seerah',
+                                            title: era.title,
+                                            sectionLabel: era.shortLabel,
+                                            eraId: era.id,
+                                            snippet: era.summary.slice(0, 120),
+                                        }, 'ur')}
+                                        className={`bg-gradient-to-r from-emerald-700 to-teal-600 text-white rounded-[2rem] p-6 border-4 transition-all duration-300 space-y-3 scroll-mt-24 cursor-pointer ${
                                             isEraBannerPlaying
                                                 ? 'border-yellow-300 ring-4 ring-yellow-300/80 shadow-[0_0_28px_rgba(253,224,71,0.5)]'
                                                 : 'border-white shadow-[0_8px_0_rgba(0,0,0,0.1)]'
@@ -579,7 +710,7 @@ export default function LearnHub() {
                                                 {era.arabicTitle}
                                             </span>
 
-                                            <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                            <div className="flex flex-wrap items-center gap-2 shrink-0" onClick={(e) => e.stopPropagation()}>
                                                 <button
                                                     type="button"
                                                     onClick={() => handlePlayText(eraBannerAudioId, era.arabicTitle, eraUrduSpeech, eraEnglishSpeech, {
@@ -637,50 +768,261 @@ export default function LearnHub() {
                                         )}
                                     </div>
 
-                                    {/* Sub-Heading Cards Inside This Era — Always Fully Open */}
-                                    <div className="space-y-4">
-                                        {era.subHeadings.map(sh => {
-                                            const shUr = SEERAH_SUB_URDU[sh.id];
-                                            const done = completedLessons.includes(sh.id);
-                                            const isPlaying = playingId === sh.id;
-                                            const enText = isKids ? sh.kidsStory : sh.adultDetail;
-                                            const enPoints = sh.storyPoints || [];
-                                            const urPoints = shUr?.storyPoints || [];
+                                    {/* Table of Contents Buttons OR Single Opened Event Card */}
+                                    {(() => {
+                                        const activeSubIdx = activeSeerahEventId
+                                            ? era.subHeadings.findIndex(item => item.id === activeSeerahEventId)
+                                            : -1;
+                                        const activeSub = activeSubIdx >= 0 ? era.subHeadings[activeSubIdx] : null;
+                                        const prevSub = activeSubIdx > 0 ? era.subHeadings[activeSubIdx - 1] : null;
+                                        const nextSub = activeSubIdx >= 0 && activeSubIdx + 1 < era.subHeadings.length
+                                            ? era.subHeadings[activeSubIdx + 1]
+                                            : null;
 
-                                            // 1 -> Arabic label, 2 -> Urdu title + full Urdu detail + points, 3 -> English title + full English detail + points
-                                            const urduSpeech = seerahLang !== 'en' && shUr
-                                                ? [shUr.title, shUr.detail, ...urPoints].filter(Boolean).join('۔ ')
-                                                : undefined;
-                                            const englishSpeech = seerahLang !== 'ur'
-                                                ? [sh.title, enText, ...enPoints].filter(Boolean).join('. ')
-                                                : undefined;
-                                            const totalPointsCount = Math.max(enPoints.length, urPoints.length);
-
+                                        // TABLE OF CONTENTS VIEW (Default when entering any Era — NO full stories shown until clicked!)
+                                        if (!activeSub) {
                                             return (
+                                                <div className="bg-white/95 rounded-[2rem] p-5 sm:p-6 border-4 border-white shadow-[0_8px_0_rgba(0,0,0,0.08)] space-y-4">
+                                                    <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b-2 border-slate-100">
+                                                        <div className="flex items-center gap-2">
+                                                            <span className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
+                                                                <ListOrdered size={18} />
+                                                            </span>
+                                                            <div>
+                                                                <p className="text-sm font-black text-slate-900">
+                                                                    Table of Contents · {era.subHeadings.length} Events
+                                                                </p>
+                                                                <p className="text-[11px] font-bold text-slate-500">
+                                                                    Click any card below to read the full bilingual story &amp; take its 20-question quiz
+                                                                </p>
+                                                            </div>
+                                                        </div>
+                                                        <p className="font-nastaliq text-lg text-emerald-900 leading-relaxed" dir="rtl">
+                                                            پڑھنے کے لیے کسی بھی عنوان پر کلک کریں
+                                                        </p>
+                                                    </div>
+
+                                                    <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                                                        {era.subHeadings.map((sh, idx) => {
+                                                            const shUr = SEERAH_SUB_URDU[sh.id];
+                                                            const done = completedLessons.includes(sh.id);
+                                                            const evQuizRec = quizRecords[`quiz-ev-${sh.id}`];
+                                                            const isKarbala = sh.id === 'gt-karbala';
+                                                            const paraCount = sh.adultDetail.split(/\n\s*\n+/).map(p => p.trim()).filter(Boolean).length;
+
+                                                            return (
+                                                                <button
+                                                                    key={sh.id}
+                                                                    type="button"
+                                                                    onClick={() => {
+                                                                        stopVoice();
+                                                                        setSelectedEraId(era.id);
+                                                                        setActiveSeerahEventId(sh.id);
+                                                                        setLastReadLearn({
+                                                                            id: sh.id,
+                                                                            tab: 'seerah',
+                                                                            title: sh.title,
+                                                                            sectionLabel: era.shortLabel,
+                                                                            eraId: era.id,
+                                                                            snippet: sh.adultDetail.slice(0, 120),
+                                                                        });
+                                                                        window.setTimeout(() => {
+                                                                            document.getElementById(`learn-card-${sh.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                                                                        }, 80);
+                                                                    }}
+                                                                    className={`group text-left rounded-3xl p-4 border-2 transition-all duration-200 cursor-pointer flex flex-col justify-between gap-3 hover:-translate-y-0.5 hover:shadow-md ${
+                                                                        isKarbala
+                                                                            ? 'bg-rose-50/90 border-rose-300 hover:border-rose-500'
+                                                                            : done
+                                                                            ? 'bg-emerald-50/60 border-emerald-300 hover:border-emerald-500'
+                                                                            : 'bg-sky-50/50 border-sky-200 hover:bg-white hover:border-emerald-400'
+                                                                    }`}
+                                                                >
+                                                                    <div className="space-y-2 w-full">
+                                                                        <div className="flex items-center justify-between gap-2">
+                                                                            <div className="flex items-center gap-1.5 flex-wrap">
+                                                                                <span className={`inline-flex items-center justify-center min-w-[26px] h-6 px-1.5 rounded-full text-[11px] font-black text-white ${
+                                                                                    isKarbala ? 'bg-rose-600' : done ? 'bg-emerald-600' : 'bg-slate-800'
+                                                                                }`}>
+                                                                                    {idx + 1}
+                                                                                </span>
+                                                                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                                                                                    isKarbala
+                                                                                        ? 'bg-rose-600 text-white'
+                                                                                        : (SEERAH_BADGE_STYLES[sh.category] || 'bg-slate-100 text-slate-700')
+                                                                                }`}>
+                                                                                    {isKarbala ? 'Special' : sh.category}
+                                                                                </span>
+                                                                                {paraCount >= 15 && (
+                                                                                    <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-black">
+                                                                                        {paraCount} paras
+                                                                                    </span>
+                                                                                )}
+                                                                            </div>
+                                                                            {done ? (
+                                                                                <CheckCircle2 size={18} className="text-emerald-600 shrink-0" />
+                                                                            ) : (
+                                                                                <ChevronRight size={16} className="text-slate-400 group-hover:text-emerald-600 shrink-0" />
+                                                                            )}
+                                                                        </div>
+
+                                                                        {seerahLang !== 'en' && shUr && (
+                                                                            <p className="font-nastaliq text-lg sm:text-xl text-emerald-950 text-right leading-[2.05]" dir="rtl">
+                                                                                {shUr.title}
+                                                                            </p>
+                                                                        )}
+                                                                        {seerahLang !== 'ur' && (
+                                                                            <p className="text-sm font-black text-slate-900 leading-snug">
+                                                                                {sh.title}
+                                                                            </p>
+                                                                        )}
+                                                                    </div>
+
+                                                                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/70 w-full">
+                                                                        <span className="text-[11px] font-black text-amber-800">{sh.year}</span>
+                                                                        {evQuizRec ? (
+                                                                            <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-[10px] font-black tabular-nums">
+                                                                                Quiz: {evQuizRec.bestScore}/{evQuizRec.total}
+                                                                            </span>
+                                                                        ) : (
+                                                                            <span className="text-[10px] font-black text-sky-700 group-hover:text-emerald-700">
+                                                                                Read + 20-Q Quiz →
+                                                                            </span>
+                                                                        )}
+                                                                    </div>
+                                                                </button>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                </div>
+                                            );
+                                        }
+
+                                        // SINGLE OPENED EVENT VIEW (ALL URDU ON TOP, DIVIDER, ALL ENGLISH BELOW)
+                                        const sh = activeSub;
+                                        const shUr = SEERAH_SUB_URDU[sh.id];
+                                        const done = completedLessons.includes(sh.id);
+                                        const isPlaying = playingId === sh.id;
+                                        const enText = sh.adultDetail;
+                                        const enParagraphs = enText.split(/\n\s*\n+/).map(p => p.trim()).filter(Boolean);
+                                        const urParagraphs = shUr ? shUr.detail.split(/\n\s*\n+/).map(p => p.trim()).filter(Boolean) : [];
+                                        const enPoints = sh.storyPoints || [];
+                                        const urPoints = shUr?.storyPoints || [];
+                                        const isKarbala = sh.id === 'gt-karbala';
+                                        const evQuizRec = quizRecords[`quiz-ev-${sh.id}`];
+
+                                        const urduSpeech = shUr
+                                            ? [shUr.title, shUr.detail.replace(/\n\s*\n+/g, '۔ '), ...urPoints].filter(Boolean).join('۔ ')
+                                            : undefined;
+                                        const englishSpeech = [sh.title, enText.replace(/\n\s*\n+/g, '. '), ...enPoints].filter(Boolean).join('. ');
+                                        const totalPointsCount = Math.max(enPoints.length, urPoints.length);
+
+                                        const launchEventQuiz = () => {
+                                            stopVoice();
+                                            const qs = buildSeerahEventQuiz(era, sh, shUr, SEERAH_SUB_URDU);
+                                            setActiveEventQuiz({
+                                                shId: sh.id,
+                                                titleEn: sh.title,
+                                                titleUr: shUr?.title || sh.title,
+                                                subtitleEn: `${era.shortLabel} · ${sh.year}`,
+                                                subtitleUr: SEERAH_ERAS_URDU[era.id]?.shortLabel || era.shortLabel,
+                                                questions: qs,
+                                            });
+                                        };
+
+                                        const jumpToEvent = (targetId: string) => {
+                                            stopVoice();
+                                            setActiveSeerahEventId(targetId);
+                                            window.setTimeout(() => {
+                                                document.getElementById(`learn-card-${targetId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                                            }, 60);
+                                        };
+
+                                        const NavBar = (
+                                            <div className="flex flex-wrap items-center justify-between gap-2 bg-white/95 rounded-2xl px-4 py-3 border-2 border-sky-200 shadow-sm">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        stopVoice();
+                                                        setActiveSeerahEventId(null);
+                                                        window.setTimeout(() => {
+                                                            document.getElementById(eraBannerAudioId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                                                        }, 50);
+                                                    }}
+                                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-slate-900 hover:bg-slate-800 text-white font-black text-xs cursor-pointer"
+                                                >
+                                                    <ArrowLeft size={14} /> Back to Table of Contents ({era.subHeadings.length} Events)
+                                                </button>
+                                                <div className="flex items-center gap-2">
+                                                    {prevSub && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => jumpToEvent(prevSub.id)}
+                                                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-900 font-black text-xs cursor-pointer"
+                                                        >
+                                                            <ChevronLeft size={14} /> Prev
+                                                        </button>
+                                                    )}
+                                                    <span className="text-xs font-black text-slate-600 tabular-nums px-1">
+                                                        {activeSubIdx + 1} / {era.subHeadings.length}
+                                                    </span>
+                                                    {nextSub && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => jumpToEvent(nextSub.id)}
+                                                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-900 font-black text-xs cursor-pointer"
+                                                        >
+                                                            Next <ChevronRight size={14} />
+                                                        </button>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        );
+
+                                        return (
+                                            <div className="space-y-4">
+                                                {NavBar}
                                                 <article
                                                     id={`learn-card-${sh.id}`}
                                                     key={sh.id}
-                                                    className={`bg-white rounded-[2rem] p-6 border-4 transition-all duration-300 space-y-3 scroll-mt-24 ${
+                                                    className={`bg-white rounded-[2rem] p-6 sm:p-8 border-4 transition-all duration-300 space-y-6 scroll-mt-24 ${
                                                         isPlaying
-                                                            ? 'border-purple-500 ring-4 ring-purple-300 shadow-[0_0_26px_rgba(168,85,247,0.4)] scale-[1.01]'
+                                                            ? 'border-purple-500 ring-4 ring-purple-300 shadow-[0_0_26px_rgba(168,85,247,0.4)]'
+                                                            : isKarbala
+                                                            ? 'border-rose-400 ring-2 ring-rose-200 shadow-[0_8px_0_rgba(190,18,60,0.12)]'
                                                             : 'border-white shadow-[0_8px_0_rgba(0,0,0,0.08)]'
                                                     }`}
                                                 >
-                                                    <div className="space-y-2">
-                                                        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
-                                                            <div className="flex flex-wrap items-center gap-2">
-                                                                <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase ${SEERAH_BADGE_STYLES[sh.category] || 'bg-slate-100 text-slate-700'}`}>
-                                                                    {sh.category === 'Battle' && <Swords size={11} className="inline mr-1 -mt-0.5" />}
-                                                                    {sh.category}
+                                                    {/* Top Action & Meta Bar */}
+                                                    <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b-2 border-slate-100">
+                                                        <div className="flex flex-wrap items-center gap-2">
+                                                            <span className="px-2.5 py-0.5 rounded-full bg-slate-900 text-white text-[11px] font-black">
+                                                                Event {activeSubIdx + 1} of {era.subHeadings.length}
+                                                            </span>
+                                                            <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase ${
+                                                                isKarbala
+                                                                    ? 'bg-rose-600 text-white'
+                                                                    : (SEERAH_BADGE_STYLES[sh.category] || 'bg-slate-100 text-slate-700')
+                                                            }`}>
+                                                                {sh.category === 'Battle' && <Swords size={11} className="inline mr-1 -mt-0.5" />}
+                                                                {isKarbala ? 'Special · Battle of Karbala' : sh.category}
+                                                            </span>
+                                                            <span className="text-xs font-black text-amber-700">{sh.year}</span>
+                                                            {enParagraphs.length >= 15 && (
+                                                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                                                                    isKarbala ? 'bg-rose-100 text-rose-900' : 'bg-amber-100 text-amber-900'
+                                                                }`}>
+                                                                    {enParagraphs.length} Paragraphs · Full Chronicle
                                                                 </span>
-                                                                <span className="text-xs font-black text-amber-700">{sh.year}</span>
-                                                                {totalPointsCount > 0 && (
-                                                                    <span className="px-2 py-0.5 rounded-full bg-sky-100 text-sky-900 text-[10px] font-black">
-                                                                        {totalPointsCount} Detailed Points
-                                                                    </span>
-                                                                )}
-                                                            </div>
-                                                            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                                                            )}
+                                                            {totalPointsCount > 0 && (
+                                                                <span className="px-2 py-0.5 rounded-full bg-sky-100 text-sky-900 text-[10px] font-black">
+                                                                    {totalPointsCount} Detailed Points
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                                                            {seerahLang !== 'en' && (
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => handlePlayText(sh.id, sh.arabicLabel, urduSpeech, englishSpeech, {
@@ -699,6 +1041,8 @@ export default function LearnHub() {
                                                                     {isPlaying && playingLang === 'ur' ? <Square size={11} fill="currentColor" /> : <Play size={11} fill="currentColor" />}
                                                                     <span>{isPlaying && playingLang === 'ur' ? 'Stop Urdu' : 'Play Urdu'}</span>
                                                                 </button>
+                                                            )}
+                                                            {seerahLang !== 'ur' && (
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => handlePlayText(sh.id, sh.arabicLabel, urduSpeech, englishSpeech, {
@@ -717,82 +1061,73 @@ export default function LearnHub() {
                                                                     {isPlaying && playingLang === 'en' ? <Square size={11} fill="currentColor" /> : <Play size={11} fill="currentColor" />}
                                                                     <span>{isPlaying && playingLang === 'en' ? 'Stop English' : 'Play English'}</span>
                                                                 </button>
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() => {
-                                                                        markLessonCompleted(sh.id);
-                                                                        setLastReadLearn({
-                                                                            id: sh.id,
-                                                                            tab: 'seerah',
-                                                                            title: sh.title,
-                                                                            sectionLabel: era.shortLabel,
-                                                                            eraId: era.id,
-                                                                            snippet: enText.slice(0, 120),
-                                                                        });
-                                                                    }}
-                                                                    className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-black border-2 cursor-pointer ${
-                                                                        done ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200'
-                                                                    }`}
-                                                                >
-                                                                    <CheckCircle2 size={13} /> {done ? 'Read' : 'Mark Read'}
-                                                                </button>
-                                                            </div>
-                                                        </div>
-                                                        <div className="flex flex-wrap items-start justify-between gap-2">
-                                                            <div className="space-y-1 flex-1 min-w-[220px]">
-                                                                {seerahLang !== 'ur' && (
-                                                                    <h3 className="text-xl sm:text-2xl font-black text-slate-900">{sh.title}</h3>
-                                                                )}
-                                                                {seerahLang !== 'en' && shUr && (
-                                                                    <h3 className="font-nastaliq text-xl sm:text-2xl text-emerald-950 text-right leading-[2.1] pt-0.5" dir="rtl">
-                                                                        {shUr.title}
-                                                                    </h3>
-                                                                )}
-                                                            </div>
-                                                            <span className="font-arabic text-xl sm:text-2xl text-emerald-700 shrink-0" dir="rtl">
-                                                                {sh.arabicLabel}
-                                                            </span>
+                                                            )}
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    markLessonCompleted(sh.id);
+                                                                    setLastReadLearn({
+                                                                        id: sh.id,
+                                                                        tab: 'seerah',
+                                                                        title: sh.title,
+                                                                        sectionLabel: era.shortLabel,
+                                                                        eraId: era.id,
+                                                                        snippet: enText.slice(0, 120),
+                                                                    });
+                                                                }}
+                                                                className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-black border-2 cursor-pointer ${
+                                                                    done ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200'
+                                                                }`}
+                                                            >
+                                                                <CheckCircle2 size={13} /> {done ? 'Read' : 'Mark Read'}
+                                                            </button>
                                                         </div>
                                                     </div>
 
-                                                    {seerahLang !== 'ur' && (
-                                                        <p className="text-sm sm:text-base font-bold text-slate-700 leading-relaxed">
-                                                            {enText}
-                                                        </p>
-                                                    )}
+                                                    {/* Highlight Color Key */}
+                                                    <div className="flex flex-wrap items-center gap-2 text-[11px] font-black text-slate-600">
+                                                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-100 text-sky-950 border border-sky-300">
+                                                            “...” Blue = Quranic Verse
+                                                        </span>
+                                                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-950 border border-emerald-300">
+                                                            “...” Green = Hadith / Authentic Saying
+                                                        </span>
+                                                    </div>
 
-                                                    {seerahLang !== 'ur' && enPoints.length > 0 && (
-                                                        <div className="bg-sky-50/80 rounded-2xl p-4 border-2 border-sky-200/80 space-y-2">
-                                                            <p className="text-xs font-black uppercase text-sky-900 tracking-wide">
-                                                                Detailed Event Breakdown (Point by Point)
-                                                            </p>
-                                                            <ul className="space-y-2 text-xs sm:text-sm font-bold text-slate-800 leading-relaxed">
-                                                                {enPoints.map((pt, idx) => (
-                                                                    <li key={idx} className="flex items-start gap-2">
-                                                                        <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-sky-600 text-white text-[10px] font-black shrink-0 mt-0.5">
-                                                                            {idx + 1}
-                                                                        </span>
-                                                                        <span>{pt}</span>
-                                                                    </li>
-                                                                ))}
-                                                            </ul>
-                                                        </div>
-                                                    )}
-
+                                                    {/* ================= SECTION 1: ALL URDU ON TOP ================= */}
                                                     {seerahLang !== 'en' && shUr && (
-                                                        <div className="bg-amber-50/70 rounded-2xl p-4 border-2 border-amber-200/80 space-y-3" dir="rtl">
-                                                            <p className="font-nastaliq text-lg sm:text-xl text-slate-900 text-right leading-[2.45]">
-                                                                {shUr.detail}
-                                                            </p>
+                                                        <div className="space-y-4" dir="rtl">
+                                                            <div className="flex flex-wrap items-start justify-between gap-3 bg-amber-50/70 rounded-2xl p-4 border-2 border-amber-200">
+                                                                <h3 className="font-nastaliq text-2xl sm:text-3xl text-emerald-950 text-right leading-[2.2] flex-1">
+                                                                    {shUr.title}
+                                                                </h3>
+                                                                <span className="font-arabic text-xl sm:text-2xl text-emerald-700 shrink-0 pt-1">
+                                                                    {sh.arabicLabel}
+                                                                </span>
+                                                            </div>
+
+                                                            {/* Urdu Context Paragraphs */}
+                                                            <div className="bg-amber-50/50 rounded-2xl p-5 border-2 border-amber-200/80 space-y-4">
+                                                                {urParagraphs.map((para, pIdx) => (
+                                                                    <RichNarrativeText
+                                                                        key={pIdx}
+                                                                        lang="ur"
+                                                                        text={para}
+                                                                        className="font-nastaliq text-lg sm:text-xl text-slate-900 text-right leading-[2.5]"
+                                                                    />
+                                                                ))}
+                                                            </div>
+
+                                                            {/* Urdu Bullet Points */}
                                                             {urPoints.length > 0 && (
-                                                                <div className="pt-3 border-t border-amber-300/70 space-y-2">
-                                                                    <p className="font-nastaliq text-base text-amber-900 text-right">
+                                                                <div className="bg-sky-50/70 rounded-2xl p-5 border-2 border-sky-200/80 space-y-2.5">
+                                                                    <p className="font-nastaliq text-lg text-sky-950 text-right">
                                                                         واقعہ کی تفصیل نکات کی صورت میں
                                                                     </p>
                                                                     <ul className="space-y-2 font-nastaliq text-base sm:text-lg text-slate-800 text-right leading-[2.3] pr-1">
                                                                         {urPoints.map((pt, idx) => (
-                                                                            <li key={idx} className="flex items-start gap-2">
-                                                                                <span className="font-sans inline-flex items-center justify-center w-5 h-5 rounded-full bg-amber-500 text-white text-[10px] font-black shrink-0 mt-2">
+                                                                            <li key={idx} className="flex items-start gap-2.5">
+                                                                                <span className="font-sans inline-flex items-center justify-center w-5 h-5 rounded-full bg-sky-600 text-white text-[10px] font-black shrink-0 mt-2">
                                                                                     {idx + 1}
                                                                                 </span>
                                                                                 <span>{pt}</span>
@@ -801,69 +1136,116 @@ export default function LearnHub() {
                                                                     </ul>
                                                                 </div>
                                                             )}
+
+                                                            {/* Urdu Key Takeaways */}
+                                                            {shUr.lessons.length > 0 && (
+                                                                <div className="bg-emerald-50/80 rounded-2xl p-5 border-2 border-emerald-200 space-y-2">
+                                                                    <p className="font-nastaliq text-lg text-emerald-950 text-right">
+                                                                        اہم اسباق و نصیحتیں
+                                                                    </p>
+                                                                    <ul className="space-y-1.5 font-nastaliq text-base sm:text-lg text-slate-800 text-right leading-[2.25] pr-2">
+                                                                        {shUr.lessons.map((l, idx) => (
+                                                                            <li key={idx}>• {l}</li>
+                                                                        ))}
+                                                                    </ul>
+                                                                </div>
+                                                            )}
                                                         </div>
                                                     )}
 
-                                                    {/* Key Lessons Sub-Heading */}
-                                                    <div className="bg-emerald-50/80 rounded-2xl p-4 border-2 border-emerald-100 space-y-2">
-                                                        {seerahLang !== 'ur' && (
-                                                            <div className="space-y-1.5">
-                                                                <p className="text-xs font-black uppercase text-emerald-800 tracking-wide">
+                                                    {/* Clean visual breathing room between Urdu above and English below (no dashed boundary) */}
+                                                    {seerahLang === 'both' && shUr && <div className="pt-2" />}
+
+                                                    {/* ================= SECTION 2: ALL ENGLISH BELOW ================= */}
+                                                    {seerahLang !== 'ur' && (
+                                                        <div className="space-y-4">
+                                                            <div className="flex flex-wrap items-start justify-between gap-3 bg-sky-50/70 rounded-2xl p-4 border-2 border-sky-200">
+                                                                <h3 className="text-xl sm:text-2xl font-black text-slate-900 flex-1 min-w-[220px]">
+                                                                    {sh.title}
+                                                                </h3>
+                                                                {(seerahLang === 'en' || !shUr) && (
+                                                                    <span className="font-arabic text-xl sm:text-2xl text-emerald-700 shrink-0" dir="rtl">
+                                                                        {sh.arabicLabel}
+                                                                    </span>
+                                                                )}
+                                                            </div>
+
+                                                            {/* English Context Paragraphs */}
+                                                            <div className="space-y-3.5">
+                                                                {enParagraphs.map((para, pIdx) => (
+                                                                    <RichNarrativeText
+                                                                        key={pIdx}
+                                                                        lang="en"
+                                                                        text={para}
+                                                                        className="text-sm sm:text-base font-bold text-slate-700 leading-relaxed"
+                                                                    />
+                                                                ))}
+                                                            </div>
+
+                                                            {/* English Bullet Points */}
+                                                            {enPoints.length > 0 && (
+                                                                <div className="bg-sky-50/80 rounded-2xl p-5 border-2 border-sky-200/80 space-y-2.5">
+                                                                    <p className="text-xs font-black uppercase text-sky-900 tracking-wide">
+                                                                        Detailed Event Breakdown (Point by Point)
+                                                                    </p>
+                                                                    <ul className="space-y-2 text-xs sm:text-sm font-bold text-slate-800 leading-relaxed">
+                                                                        {enPoints.map((pt, idx) => (
+                                                                            <li key={idx} className="flex items-start gap-2.5">
+                                                                                <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-sky-600 text-white text-[10px] font-black shrink-0 mt-0.5">
+                                                                                    {idx + 1}
+                                                                                </span>
+                                                                                <span>{pt}</span>
+                                                                            </li>
+                                                                        ))}
+                                                                    </ul>
+                                                                </div>
+                                                            )}
+
+                                                            {/* English Key Takeaways */}
+                                                            <div className="bg-emerald-50/80 rounded-2xl p-5 border-2 border-emerald-200 space-y-2">
+                                                                <p className="text-xs font-black uppercase text-emerald-900 tracking-wide">
                                                                     Key Lessons &amp; Takeaways
                                                                 </p>
-                                                                <ul className="list-disc list-inside space-y-1 text-xs sm:text-sm font-bold text-slate-800">
+                                                                <ul className="list-disc list-inside space-y-1.5 text-xs sm:text-sm font-bold text-slate-800">
                                                                     {sh.lessons.map((l, idx) => (
                                                                         <li key={idx}>{l}</li>
                                                                     ))}
                                                                 </ul>
                                                             </div>
-                                                        )}
-                                                        {seerahLang !== 'en' && shUr && shUr.lessons.length > 0 && (
-                                                            <div className={`space-y-1.5 ${seerahLang === 'both' ? 'pt-2 border-t border-emerald-200/70' : ''}`} dir="rtl">
-                                                                <p className="font-nastaliq text-base text-emerald-900 text-right">
-                                                                    اہم اسباق و نصیحتیں
-                                                                </p>
-                                                                <ul className="space-y-1.5 font-nastaliq text-base sm:text-lg text-slate-800 text-right leading-[2.2] pr-2">
-                                                                    {shUr.lessons.map((l, idx) => (
-                                                                        <li key={idx}>• {l}</li>
-                                                                    ))}
-                                                                </ul>
-                                                            </div>
-                                                        )}
-                                                    </div>
+                                                        </div>
+                                                    )}
 
-                                                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t-2 border-slate-100">
-                                                        <span className="text-xs font-bold text-slate-500">{sh.reference}</span>
+                                                    {/* Bottom Reference + 20-Question Bilingual Event Quiz Callout */}
+                                                    <div className="pt-4 border-t-2 border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                                        <div className="space-y-0.5">
+                                                            <p className="text-[11px] font-black uppercase text-slate-400">Authentic References</p>
+                                                            <span className="text-xs sm:text-sm font-bold text-slate-600">{sh.reference}</span>
+                                                        </div>
+                                                        <button
+                                                            type="button"
+                                                            onClick={launchEventQuiz}
+                                                            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 text-slate-950 font-black text-sm shadow-[0_4px_0_#b45309] active:translate-y-0.5 cursor-pointer shrink-0"
+                                                        >
+                                                            <HelpCircle size={18} />
+                                                            <span>
+                                                                {evQuizRec ? (
+                                                                    `Retake 20-Q Quiz (${evQuizRec.bestScore}/${evQuizRec.total})`
+                                                                ) : (
+                                                                    <span className="inline-flex items-center gap-2">
+                                                                        <span>Take 20-Question Quiz</span>
+                                                                        <span>·</span>
+                                                                        <span className="font-nastaliq text-base leading-none" lang="ur">کوئز دیں</span>
+                                                                    </span>
+                                                                )}
+                                                            </span>
+                                                        </button>
                                                     </div>
                                                 </article>
-                                            );
-                                        })}
-                                    </div>
+                                                {NavBar}
+                                            </div>
+                                        );
+                                    })()}
 
-                                    {/* Quiz Card at the Bottom of Every Era */}
-                                    <div className="bg-amber-50/95 rounded-[2rem] p-5 border-4 border-white shadow-[0_8px_0_rgba(0,0,0,0.08)] flex flex-wrap items-center justify-between gap-4">
-                                        <div className="space-y-0.5">
-                                            <span className="text-[11px] font-black uppercase tracking-wider text-amber-800">
-                                                Test Your Understanding
-                                            </span>
-                                            <h3 className="text-lg sm:text-xl font-black text-slate-900">
-                                                {era.shortLabel} Quiz
-                                            </h3>
-                                            <p className="text-xs font-bold text-slate-600">
-                                                {era.quiz.length} questions covering this entire era
-                                            </p>
-                                        </div>
-                                        <button
-                                            type="button"
-                                            onClick={() => openQuiz(eraQuizObj)}
-                                            className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-900 font-black text-xs sm:text-sm shadow-[0_3px_0_#b45309] active:translate-y-[2px] active:shadow-none transition-all cursor-pointer shrink-0"
-                                        >
-                                            <HelpCircle size={16} />
-                                            <span>
-                                                {eraQuizRec ? `Retake Quiz (${eraQuizRec.bestScore}/${eraQuizRec.total})` : `Take ${era.shortLabel} Quiz`}
-                                            </span>
-                                        </button>
-                                    </div>
                                 </section>
                             );
                         })}
@@ -936,7 +1318,7 @@ export default function LearnHub() {
                                                 <div className="p-6 space-y-5 bg-slate-50/40">
                                                     <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl border-2 border-sky-100">
                                                         <p className="text-sm font-bold text-slate-700 leading-relaxed flex-1">
-                                                            {isKids ? chapter.overviewKids : chapter.overviewAdult}
+                                                            {chapter.overviewAdult}
                                                         </p>
                                                         <button
                                                             type="button"
@@ -974,7 +1356,7 @@ export default function LearnHub() {
                                                                             )}
                                                                             <button
                                                                                 type="button"
-                                                                                onClick={() => handlePlayText(sub.id, sub.arabicSub, undefined, `${sub.heading}. ${isKids ? sub.kidsNote : sub.adultDetail} ${sub.bulletPoints.join('. ')}`, {
+                                                                                onClick={() => handlePlayText(sub.id, sub.arabicSub, undefined, `${sub.heading}. ${sub.adultDetail} ${sub.bulletPoints.join('. ')}`, {
                                                                                     tab: 'fiqh',
                                                                                     title: sub.heading,
                                                                                     sectionLabel: `Fiqh · ${chapter.title}`,
@@ -1010,7 +1392,7 @@ export default function LearnHub() {
                                                                         </div>
                                                                     </div>
                                                                     <p className="text-sm font-bold text-slate-700 leading-relaxed">
-                                                                        {isKids ? sub.kidsNote : sub.adultDetail}
+                                                                        {sub.adultDetail}
                                                                     </p>
                                                                     <ul className="space-y-1.5 bg-emerald-50/60 p-4 rounded-2xl border border-emerald-100">
                                                                         {sub.bulletPoints.map((bp, i) => (
@@ -1021,7 +1403,7 @@ export default function LearnHub() {
                                                                         ))}
                                                                     </ul>
 
-                                                                    {!isKids && sub.schools && (
+                                                                    {sub.schools && (
                                                                         <div className="grid sm:grid-cols-2 gap-3 pt-1">
                                                                             {[
                                                                                 { name: 'Hanafi', note: sub.schools.hanafi },
@@ -1135,7 +1517,7 @@ export default function LearnHub() {
                                                 <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                                                     <button
                                                         type="button"
-                                                        onClick={() => handlePlayText(topic.id, topic.arabicConcept, topic.urduSummary, `${topic.title}. ${isKids ? topic.kidsGuide : topic.adultGuide}`, {
+                                                        onClick={() => handlePlayText(topic.id, topic.arabicConcept, topic.urduSummary, `${topic.title}. ${topic.adultGuide}`, {
                                                             tab: 'morals',
                                                             title: topic.title,
                                                             sectionLabel: topic.category,
@@ -1152,7 +1534,7 @@ export default function LearnHub() {
                                                     </button>
                                                     <button
                                                         type="button"
-                                                        onClick={() => handlePlayText(topic.id, topic.arabicConcept, topic.urduSummary, `${topic.title}. ${isKids ? topic.kidsGuide : topic.adultGuide}`, {
+                                                        onClick={() => handlePlayText(topic.id, topic.arabicConcept, topic.urduSummary, `${topic.title}. ${topic.adultGuide}`, {
                                                             tab: 'morals',
                                                             title: topic.title,
                                                             sectionLabel: topic.category,
@@ -1195,7 +1577,7 @@ export default function LearnHub() {
                                                 {topic.urduSummary}
                                             </p>
                                             <p className="text-sm font-bold text-slate-700 leading-relaxed">
-                                                {isKids ? topic.kidsGuide : topic.adultGuide}
+                                                {topic.adultGuide}
                                             </p>
 
                                             {/* Distinct Sub-Headings */}
@@ -1344,7 +1726,7 @@ export default function LearnHub() {
                                     <p className="font-nastaliq text-xl text-slate-800 text-right leading-[2.3]" dir="rtl">{r.urduMeaning}</p>
                                     <p className="text-sm font-bold text-slate-700 italic">“{r.englishMeaning}”</p>
                                     <p className="text-sm font-bold text-slate-800 bg-emerald-50 p-3.5 rounded-2xl border border-emerald-200">
-                                        {isKids ? r.kidsSteps : r.adultNotes}
+                                        {r.adultNotes}
                                     </p>
                                 </article>
                             );
@@ -1412,126 +1794,206 @@ export default function LearnHub() {
                 )}
             </div>
 
-            {/* ==================== INLINE QUIZ MODAL ==================== */}
-            <AnimatePresence>
-                {modalQuiz && (
-                    <motion.div
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"
-                        onClick={() => setModalQuiz(null)}
-                    >
-                        <motion.div
-                            initial={{ scale: 0.94, y: 12 }}
-                            animate={{ scale: 1, y: 0 }}
-                            exit={{ scale: 0.94, y: 12 }}
-                            className="bg-white rounded-[2.5rem] border-4 border-white shadow-2xl max-w-2xl w-full p-6 sm:p-8 max-h-[90vh] overflow-y-auto space-y-5"
-                            onClick={(e) => e.stopPropagation()}
-                        >
-                            <div className="flex items-start justify-between gap-3 border-b-2 border-slate-100 pb-3">
-                                <div>
-                                    <span className="px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-900 font-black text-[10px] uppercase">
-                                        {modalQuiz.section}
-                                    </span>
-                                    <h2 className="text-xl sm:text-2xl font-black text-slate-900 mt-1">{modalQuiz.title}</h2>
-                                </div>
-                                <button
-                                    type="button"
-                                    onClick={() => setModalQuiz(null)}
-                                    className="p-2 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 cursor-pointer"
-                                    aria-label="Close quiz"
-                                >
-                                    <X size={18} />
-                                </button>
+            {/* ==================== FULL-SCREEN QUIZ VIEW (Era / Fiqh / Morals / Sunnah) ==================== */}
+            {modalQuiz && (
+                <div className="fixed inset-0 z-[120] bg-gradient-to-b from-sky-100 via-white to-emerald-50 overflow-y-auto flex flex-col">
+                    <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b-4 border-sky-200 shadow-sm">
+                        <div className="max-w-4xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    if (quizFinished) {
+                                        setModalQuiz(null);
+                                        setShowModalExitConfirm(false);
+                                    } else {
+                                        setShowModalExitConfirm(true);
+                                    }
+                                }}
+                                className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-900 font-black text-xs sm:text-sm border-2 border-slate-200 cursor-pointer shrink-0"
+                            >
+                                <ArrowLeft size={16} /> Back
+                            </button>
+                            <div className="min-w-0 text-center flex-1">
+                                <p className="text-[10px] font-black uppercase tracking-wider text-purple-700">
+                                    {modalQuiz.section}
+                                </p>
+                                <h2 className="text-sm sm:text-base font-black text-slate-900 truncate">{modalQuiz.title}</h2>
                             </div>
+                            <span className="shrink-0 px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-900 font-black text-xs tabular-nums">
+                                {score} / {modalQuiz.questions.length}
+                            </span>
+                        </div>
+                        {!quizFinished && (
+                            <div className="h-2 bg-slate-200 w-full">
+                                <div
+                                    className="h-full bg-gradient-to-r from-emerald-500 to-sky-500 transition-all duration-300"
+                                    style={{ width: `${Math.round(((qIndex + (selectedOption !== null ? 1 : 0)) / modalQuiz.questions.length) * 100)}%` }}
+                                />
+                            </div>
+                        )}
+                    </header>
 
+                    <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-10 flex flex-col justify-center">
+                        <div className="bg-white rounded-[2.5rem] border-4 border-white shadow-[0_12px_0_rgba(0,0,0,0.08)] p-6 sm:p-10 space-y-6">
                             {!quizFinished ? (
-                                <div className="space-y-4">
-                                    <div className="flex justify-between text-xs font-black text-slate-500 tabular-nums">
-                                        <span>Question {qIndex + 1} of {modalQuiz.questions.length}</span>
-                                        <span className="text-emerald-700">Score: {score}</span>
+                                <div className="space-y-5">
+                                    <div className="flex justify-between text-xs font-black text-slate-500 tabular-nums border-b-2 border-slate-100 pb-3">
+                                        <span className="px-3 py-1 rounded-full bg-sky-100 text-sky-900">
+                                            Question {qIndex + 1} of {modalQuiz.questions.length}
+                                        </span>
+                                        <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-900">
+                                            Score: {score}
+                                        </span>
                                     </div>
-                                    <p className="text-lg sm:text-xl font-black text-slate-900 leading-snug">
+                                    <p className="text-xl sm:text-2xl font-black text-slate-900 leading-snug">
                                         {modalQuiz.questions[qIndex].question}
                                     </p>
-                                    <div className="space-y-2.5">
+                                    <div className="space-y-3">
                                         {modalQuiz.questions[qIndex].options.map((opt, idx) => {
                                             const picked = selectedOption === idx;
                                             const correct = idx === modalQuiz.questions[qIndex].correctIndex;
-                                            let cls = 'bg-slate-50 border-slate-200 text-slate-800 hover:border-emerald-500';
+                                            let cls = 'bg-slate-50 border-slate-200 text-slate-900 hover:bg-sky-50 hover:border-sky-300';
                                             if (selectedOption !== null) {
-                                                if (correct) cls = 'bg-emerald-100 border-emerald-500 text-emerald-950';
-                                                else if (picked) cls = 'bg-rose-100 border-rose-500 text-rose-900';
+                                                if (correct) cls = 'bg-emerald-100 border-emerald-600 text-emerald-950 ring-2 ring-emerald-300';
+                                                else if (picked) cls = 'bg-rose-100 border-rose-600 text-rose-950 ring-2 ring-rose-300';
+                                                else cls = 'bg-slate-50 border-slate-200 text-slate-500 opacity-75';
                                             }
                                             return (
                                                 <button
                                                     key={idx}
                                                     type="button"
+                                                    disabled={selectedOption !== null}
                                                     onClick={() => {
                                                         if (selectedOption !== null) return;
                                                         setSelectedOption(idx);
                                                         if (idx === modalQuiz.questions[qIndex].correctIndex) setScore(s => s + 1);
                                                     }}
-                                                    className={`w-full text-left p-4 rounded-2xl border-2 font-bold text-sm cursor-pointer transition-colors ${cls}`}
+                                                    className={`w-full flex items-center gap-3 text-left p-4 rounded-2xl border-2 font-bold text-sm sm:text-base cursor-pointer disabled:cursor-default transition-colors ${cls}`}
                                                 >
-                                                    {opt}
+                                                    <span className="w-7 h-7 rounded-full bg-white border-2 border-current flex items-center justify-center text-xs font-black shrink-0">
+                                                        {String.fromCharCode(65 + idx)}
+                                                    </span>
+                                                    <span className="flex-1">{opt}</span>
+                                                    {selectedOption !== null && correct && <CheckCircle2 size={20} className="text-emerald-700 shrink-0" />}
+                                                    {selectedOption !== null && picked && !correct && <XCircle size={20} className="text-rose-700 shrink-0" />}
                                                 </button>
                                             );
                                         })}
                                     </div>
                                     {selectedOption !== null && (
-                                        <div className="p-4 rounded-2xl bg-amber-50 border-2 border-amber-200 space-y-3">
-                                            <p className="text-sm font-bold text-slate-800">
+                                        <div className={`p-5 rounded-2xl border-2 space-y-3 ${
+                                            selectedOption === modalQuiz.questions[qIndex].correctIndex
+                                                ? 'bg-emerald-50 border-emerald-400 text-emerald-950'
+                                                : 'bg-rose-50 border-rose-400 text-rose-950'
+                                        }`}>
+                                            <p className="text-sm font-black flex items-center gap-2">
+                                                {selectedOption === modalQuiz.questions[qIndex].correctIndex
+                                                    ? <><CheckCircle2 size={18} className="text-emerald-700" /> Correct! Well done.</>
+                                                    : <><XCircle size={18} className="text-rose-700" /> Incorrect — correct answer highlighted in green above.</>}
+                                            </p>
+                                            <p className="text-sm font-bold text-slate-800 leading-relaxed">
                                                 {modalQuiz.questions[qIndex].explanation}
                                             </p>
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    if (qIndex + 1 < modalQuiz.questions.length) {
-                                                        setQIndex(i => i + 1);
-                                                        setSelectedOption(null);
-                                                    } else {
-                                                        setQuizFinished(true);
-                                                        recordQuizResult(modalQuiz.id, score, modalQuiz.questions.length);
-                                                    }
-                                                }}
-                                                className="px-5 py-2 rounded-full bg-emerald-600 text-white font-black text-xs cursor-pointer"
-                                            >
-                                                {qIndex + 1 < modalQuiz.questions.length ? 'Next Question →' : 'Finish Quiz'}
-                                            </button>
+                                            <div className="flex justify-end">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        if (qIndex + 1 < modalQuiz.questions.length) {
+                                                            setQIndex(i => i + 1);
+                                                            setSelectedOption(null);
+                                                        } else {
+                                                            setQuizFinished(true);
+                                                            recordQuizResult(modalQuiz.id, score, modalQuiz.questions.length);
+                                                        }
+                                                    }}
+                                                    className="px-6 py-2.5 rounded-full bg-emerald-600 text-white font-black text-sm shadow-[0_3px_0_#047857] cursor-pointer"
+                                                >
+                                                    {qIndex + 1 < modalQuiz.questions.length ? 'Next Question →' : 'Finish Quiz'}
+                                                </button>
+                                            </div>
                                         </div>
                                     )}
                                 </div>
                             ) : (
-                                <div className="text-center py-6 space-y-4">
-                                    <Award size={48} className="mx-auto text-amber-500" />
+                                <div className="text-center py-6 space-y-5">
+                                    <Award size={54} className="mx-auto text-amber-500" />
                                     <h3 className="text-3xl font-black text-slate-900">Masha&apos;Allah! Quiz Complete</h3>
-                                    <p className="text-base font-bold text-slate-700 tabular-nums">
-                                        Score: {score} / {modalQuiz.questions.length} • Islamic IQ: {islamicIQ}
+                                    <p className="text-2xl font-black text-emerald-700 tabular-nums">
+                                        {score} / {modalQuiz.questions.length} · Islamic IQ: {islamicIQ}
                                     </p>
-                                    <div className="flex items-center justify-center gap-3">
+                                    <div className="flex flex-wrap items-center justify-center gap-3">
                                         <button
                                             type="button"
                                             onClick={() => { setQIndex(0); setSelectedOption(null); setScore(0); setQuizFinished(false); }}
-                                            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-emerald-600 text-white font-black text-sm cursor-pointer"
+                                            className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-emerald-600 text-white font-black text-sm shadow-[0_3px_0_#047857] cursor-pointer"
                                         >
-                                            <RotateCcw size={15} /> Retake
+                                            <RotateCcw size={15} /> Retake Quiz
                                         </button>
                                         <button
                                             type="button"
                                             onClick={() => setModalQuiz(null)}
-                                            className="px-5 py-2.5 rounded-full bg-slate-100 text-slate-800 font-black text-sm cursor-pointer"
+                                            className="px-5 py-3 rounded-full bg-slate-900 text-white font-black text-sm shadow-[0_3px_0_#0f172a] cursor-pointer"
                                         >
                                             Back to Lesson
                                         </button>
                                     </div>
                                 </div>
                             )}
-                        </motion.div>
-                    </motion.div>
-                )}
-            </AnimatePresence>
+                        </div>
+                    </main>
+
+                    {showModalExitConfirm && (
+                        <div className="fixed inset-0 z-[140] bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+                            <div className="bg-white rounded-[2rem] max-w-md w-full p-6 sm:p-7 border-4 border-amber-300 shadow-2xl space-y-4 text-center">
+                                <div className="w-14 h-14 rounded-full bg-amber-100 text-amber-700 mx-auto flex items-center justify-center">
+                                    <AlertTriangle size={28} />
+                                </div>
+                                <h3 className="text-xl font-black text-slate-900">Are you sure you want to leave?</h3>
+                                <p className="text-sm font-bold text-slate-600">
+                                    Your quiz is in progress (Question {qIndex + 1}/{modalQuiz.questions.length}). Leaving now will lose your current attempt.
+                                </p>
+                                <div className="flex flex-wrap justify-center gap-3 pt-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowModalExitConfirm(false)}
+                                        className="px-5 py-2.5 rounded-full bg-emerald-600 text-white font-black text-xs sm:text-sm shadow-[0_3px_0_#047857] cursor-pointer"
+                                    >
+                                        Continue Quiz
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setShowModalExitConfirm(false);
+                                            setModalQuiz(null);
+                                        }}
+                                        className="px-5 py-2.5 rounded-full bg-rose-600 text-white font-black text-xs sm:text-sm shadow-[0_3px_0_#be123c] cursor-pointer"
+                                    >
+                                        Yes, Leave Quiz
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            )}
+
+            {/* Full-Screen 20-Question Bilingual Quiz for ALL 181 Seerah Events */}
+            {activeEventQuiz && (
+                <BilingualEventQuizModal
+                    titleEn={activeEventQuiz.titleEn}
+                    titleUr={activeEventQuiz.titleUr}
+                    subtitleEn={activeEventQuiz.subtitleEn}
+                    subtitleUr={activeEventQuiz.subtitleUr}
+                    questions={activeEventQuiz.questions}
+                    onClose={() => setActiveEventQuiz(null)}
+                    onComplete={(finalScore, total) => {
+                        recordQuizResult(`quiz-ev-${activeEventQuiz.shId}`, finalScore, total);
+                        if (total > 0 && finalScore / total >= 0.7) {
+                            markLessonCompleted(activeEventQuiz.shId);
+                        }
+                    }}
+                />
+            )}
         </div>
     );
 }

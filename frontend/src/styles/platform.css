@@ -14,7 +14,8 @@
   unicode-bidi: isolate;
 }
 
-.font-nastaliq {
+.font-nastaliq,
+:lang(ur) {
   font-family: 'Noto Nastaliq Urdu', 'Mehr Nastaliq Web', serif !important;
   direction: rtl;
   font-weight: 400 !important;

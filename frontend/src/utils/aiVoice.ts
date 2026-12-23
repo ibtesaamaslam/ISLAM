@@ -190,7 +190,74 @@ interface TtsAudioPayload {
 
 const ttsAudioCache = new Map<string, TtsAudioPayload>();
 const inFlightTtsRequests = new Map<string, Promise<TtsAudioPayload | null>>();
-const MAX_TTS_CACHE_SIZE = 100;
+const MAX_TTS_CACHE_SIZE = 300;
+
+const IDB_NAME = 'ryh_voice_cache_v1';
+const IDB_STORE = 'clips';
+const IDB_VERSION = 1;
+let idbPromise: Promise<IDBDatabase | null> | null = null;
+
+function openVoiceDb(): Promise<IDBDatabase | null> {
+    if (typeof window === 'undefined' || typeof indexedDB === 'undefined') {
+        return Promise.resolve(null);
+    }
+    if (!idbPromise) {
+        idbPromise = new Promise<IDBDatabase | null>((resolve) => {
+            try {
+                const req = indexedDB.open(IDB_NAME, IDB_VERSION);
+                req.onupgradeneeded = () => {
+                    const db = req.result;
+                    if (!db.objectStoreNames.contains(IDB_STORE)) {
+                        db.createObjectStore(IDB_STORE);
+                    }
+                };
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => resolve(null);
+            } catch {
+                resolve(null);
+            }
+        });
+    }
+    return idbPromise;
+}
+
+async function hashCacheKey(raw: string): Promise<string> {
+    // Fast FNV-1a dual-lane hash (synchronous, zero browser API failures)
+    let h1 = 0x811c9dc5;
+    let h2 = 0x01000193;
+    for (let i = 0; i < raw.length; i++) {
+        const c = raw.charCodeAt(i);
+        h1 ^= c;
+        h1 = Math.imul(h1, 0x01000193);
+        h2 ^= c + i;
+        h2 = Math.imul(h2, 0x85ebca6b);
+    }
+    return `v3_${(h1 >>> 0).toString(16)}_${(h2 >>> 0).toString(16)}_${raw.length}`;
+}
+
+async function getIdbClip(key: string): Promise<TtsAudioPayload | null> {
+    const db = await openVoiceDb();
+    if (!db) return null;
+    return new Promise((resolve) => {
+        try {
+            const tx = db.transaction(IDB_STORE, 'readonly');
+            const req = tx.objectStore(IDB_STORE).get(key);
+            req.onsuccess = () => resolve((req.result as TtsAudioPayload) || null);
+            req.onerror = () => resolve(null);
+        } catch {
+            resolve(null);
+        }
+    });
+}
+
+async function setIdbClip(key: string, payload: TtsAudioPayload): Promise<void> {
+    const db = await openVoiceDb();
+    if (!db) return;
+    try {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put(payload, key);
+    } catch {}
+}
 
 function setTtsCache(key: string, value: TtsAudioPayload): void {
     if (ttsAudioCache.size >= MAX_TTS_CACHE_SIZE) {
@@ -208,24 +275,34 @@ function fetchTtsPayload(chunk: string, langTag: string): Promise<TtsAudioPayloa
     const existing = inFlightTtsRequests.get(cacheKey);
     if (existing) return existing;
 
-    const reqPromise = fetch('/api/tts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: chunk, lang: langTag }),
-    })
-        .then(async (response) => {
-            if (!response.ok) return null;
-            const data = await response.json();
-            if (data && data.audioBase64) {
-                const payload: TtsAudioPayload = {
-                    audioBase64: data.audioBase64,
-                    mimeType: data.mimeType || 'audio/mpeg',
-                };
-                setTtsCache(cacheKey, payload);
-                return payload;
-            }
-            return null;
-        })
+    const reqPromise = (async (): Promise<TtsAudioPayload | null> => {
+        // 1. Check permanent IndexedDB browser store first (0ms replay, zero fetch, zero model change!)
+        const idbKey = await hashCacheKey(cacheKey);
+        const savedClip = await getIdbClip(idbKey);
+        if (savedClip && savedClip.audioBase64) {
+            setTtsCache(cacheKey, savedClip);
+            return savedClip;
+        }
+
+        // 2. Fetch once from server persistent cache / unified voice agent and save permanently
+        const response = await fetch('/api/tts', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: chunk, lang: langTag }),
+        });
+        if (!response.ok) return null;
+        const data = await response.json();
+        if (data && data.audioBase64) {
+            const payload: TtsAudioPayload = {
+                audioBase64: data.audioBase64,
+                mimeType: data.mimeType || 'audio/mpeg',
+            };
+            setTtsCache(cacheKey, payload);
+            void setIdbClip(idbKey, payload);
+            return payload;
+        }
+        return null;
+    })()
         .catch(() => null)
         .finally(() => {
             inFlightTtsRequests.delete(cacheKey);
@@ -233,6 +310,25 @@ function fetchTtsPayload(chunk: string, langTag: string): Promise<TtsAudioPayloa
 
     inFlightTtsRequests.set(cacheKey, reqPromise);
     return reqPromise;
+}
+
+/**
+ * Quietly pre-saves English, Urdu, or Arabic audio clips into IndexedDB + server disk cache
+ * so clicking Play later starts instantaneously with zero delay or repeat fetches.
+ */
+export async function prefetchAiVoiceSequence(segments: VoiceSequenceSegment[]): Promise<void> {
+    for (const seg of segments) {
+        if (!seg.text || !seg.text.trim()) continue;
+        const langCode = resolveLangCode(seg.text, seg.lang);
+        const speakable = cleanGrammarForSpeech(seg.text, langCode);
+        if (!speakable) continue;
+        const langTag = langCode === 'ar' ? 'ar-SA' : langCode === 'ur' ? 'ur-PK' : 'en-GB';
+        const chunks = chunkTextBySentences(speakable, 3200);
+        // Only warm the first chunk gently to avoid network congestion
+        if (chunks[0]) {
+            await fetchTtsPayload(chunks[0], langTag);
+        }
+    }
 }
 
 interface PreparedChunk {

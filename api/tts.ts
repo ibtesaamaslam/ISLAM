@@ -202,10 +202,20 @@ const MALE_VOICE_PROFILES = {
 // across ALL Prophets, Main Headings, Points 1..N, Learn, Hadith, Duas, Discover, Bookmarks, and Chat!
 const UNIFIED_PRIMARY_VOICE = 'Charon';
 
-// In-memory + persistent disk cache (v3: pure unpolluted documentary Charon takes + clean zero-distortion fallback)
-const MAX_AUDIO_CACHE = 800;
-const DISK_CACHE_DIR = path.join(os.tmpdir(), 'ryh_tts_cache_v3');
-try { fs.mkdirSync(DISK_CACHE_DIR, { recursive: true }); } catch {}
+// In-memory + persistent disk cache (v3: pure unpolluted documentary Charon takes saved permanently)
+const MAX_AUDIO_CACHE = 2000;
+const resolveDiskCacheDir = (): string => {
+    const persistent = path.join(process.cwd(), '.tts_audio_cache_v3');
+    try {
+        fs.mkdirSync(persistent, { recursive: true });
+        return persistent;
+    } catch {
+        const tmp = path.join(os.tmpdir(), 'ryh_tts_cache_v3');
+        try { fs.mkdirSync(tmp, { recursive: true }); } catch {}
+        return tmp;
+    }
+};
+const DISK_CACHE_DIR = resolveDiskCacheDir();
 
 type CachedTtsPayload = { audioBase64: string; mimeType: string; lang: string; voice: string };
 const audioCache = new Map<string, CachedTtsPayload>();

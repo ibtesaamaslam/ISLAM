@@ -8,6 +8,7 @@ import ProphetsPage from './pages/prophets/ProphetsPage';
 import BookmarksPage from './pages/bookmarks/BookmarksPage';
 import Chat from './pages/Chat';
 import DiscoverIslam from './pages/discover/DiscoverIslam';
+import PracticeHub from './pages/practice/PracticeHub';
 import DailyDuas from './pages/duas/DailyDuas';
 import AchievementGallery from './pages/achievements/AchievementGallery';
 import GlobalProgressTracker from './pages/progress/GlobalProgressTracker';
@@ -40,6 +41,7 @@ function App() {
               <Route path="/tracker" element={<GlobalProgressTracker />} />
               <Route path="/chat" element={<Chat />} />
               <Route path="/discover" element={<DiscoverIslam />} />
+              <Route path="/practice" element={<PracticeHub />} />
               <Route path="/achievements" element={<AchievementGallery />} />
               <Route path="/achievement-gallery" element={<AchievementGallery />} />
             </Routes>

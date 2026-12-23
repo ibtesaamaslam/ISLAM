@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { BookOpen, MessageCircle, Home, Star, GraduationCap, ScrollText, Bookmark, Compass, Heart } from 'lucide-react';
+import { BookOpen, MessageCircle, Home, Star, GraduationCap, ScrollText, Bookmark, Compass, Heart, Atom, ListChecks } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useGamification } from '../contexts/GamificationContext';
 import LevelsAndAchievementsModal from './LevelsAndAchievementsModal';
@@ -37,6 +37,16 @@ const Navbar: React.FC = () => {
             to: '/prophets', icon: ScrollText, label: 'Prophets',
             activeBg: 'bg-orange-500', activeBorder: 'border-orange-700', shadowColor: 'shadow-orange-300/60',
             idleClass: 'bg-orange-50/90 hover:bg-orange-100 text-orange-700 border-orange-200',
+        },
+        {
+            to: '/discover', icon: Atom, label: 'Discover',
+            activeBg: 'bg-indigo-600', activeBorder: 'border-indigo-800', shadowColor: 'shadow-indigo-300/60',
+            idleClass: 'bg-indigo-50/90 hover:bg-indigo-100 text-indigo-700 border-indigo-200',
+        },
+        {
+            to: '/practice', icon: ListChecks, label: 'Practice',
+            activeBg: 'bg-cyan-600', activeBorder: 'border-cyan-800', shadowColor: 'shadow-cyan-300/60',
+            idleClass: 'bg-cyan-50/90 hover:bg-cyan-100 text-cyan-700 border-cyan-200',
         },
         {
             to: '/bookmarks', icon: Bookmark, label: totalSaved > 0 ? `Saved (${totalSaved})` : 'Saved',

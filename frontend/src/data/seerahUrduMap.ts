@@ -8,6 +8,8 @@ import { DEEP_PART2_URDU } from './seerahDeepExpansionPart2';
 import { ENCYCLOPEDIA_CALIPHS_URDU } from './seerahEncyclopediaCaliphs';
 import { ENCYCLOPEDIA_PROPHETIC_URDU } from './seerahEncyclopediaProphetic';
 import { BASE_STORY_POINTS_UR } from './seerahBasePointsMap';
+import { KARBALA_URDU } from './seerahKarbalaData';
+import { enrichSeerahUrduStory } from './seerahStoryEnricher';
 
 export interface SeerahEraUrdu {
     shortLabel: string;
@@ -69,9 +71,9 @@ export const SEERAH_ERAS_URDU: Record<string, SeerahEraUrdu> = {
         summary: 'بے مثال شجاعت، بابِ علم، مالک اشتر کے نام عدل کا تاریخی خط، سادگی بھری زندگی اور رمضان چالیس ہجری میں شہادت۔',
     },
     'era-ghazwat-treaties': {
-        shortLabel: 'غزوات و معاہدات',
-        title: 'دسواں باب: تمام غزوات، جنگیں، سرایا اور امن معاہدے',
-        summary: 'میثاق مدینہ، بدر، احد، خندق، بنو قریظہ، صلح حدیبیہ، خیبر، موتہ، فتح مکہ، حنین، طائف، تبوک اور عہدِ نجران کی مکمل تفصیل۔',
+        shortLabel: 'غزوات، معاہدات و کربلا',
+        title: 'دسواں باب: تمام غزوات، جنگیں، امن معاہدے اور واقعہ کربلا',
+        summary: 'میثاق مدینہ، بدر، احد، خندق، بنو قریظہ، صلح حدیبیہ، خیبر، موتہ، فتح مکہ، حنین، طائف، تبوک، عہدِ نجران اور دس محرم 61 ہجری واقعہ کربلا کی مکمل تفصیل۔',
     },
 };
 
@@ -351,6 +353,7 @@ const BASE_SEERAH_SUB_URDU: Record<string, SeerahSubUrdu> = {
         detail: 'نو ہجری میں نجران سے آنے والے ساٹھ مسیحی وفد کا مسجد نبوی میں انتہائی عزت سے استقبال کیا گیا، انہیں مشرق کی طرف عبادت کی اجازت دی گئی اور ان کے گرجا گھروں، مذہبی رہنماؤں اور جائیداد کے تحفظ کا عہد نامہ لکھا گیا۔ دس ہجری میں خطبہ حجۃ الوداع نے عالمگیر انسانی مساوات اور حقوق کو ہمیشہ کے لیے محفوظ فرما دیا۔',
         lessons: ['مذہبی آزادی، احترام اور انسانی عزت نبوی سیاست کا روشن حصہ ہیں۔', 'ہر انسان رنگ، نسل اور علاقے سے بالاتر ہو کر احترام کا مستحق ہے۔'],
     },
+    'gt-karbala': KARBALA_URDU,
     ...MAKKAH_ERA_URDU,
     ...EXTRA_URDU_BY_ID,
     ...DEEP_PART1_URDU,
@@ -360,10 +363,22 @@ const BASE_SEERAH_SUB_URDU: Record<string, SeerahSubUrdu> = {
 };
 
 export const SEERAH_SUB_URDU: Record<string, SeerahSubUrdu> = Object.fromEntries(
-    Object.entries(BASE_SEERAH_SUB_URDU).map(([id, entry]) => [
-        id,
-        entry.storyPoints && entry.storyPoints.length > 0
-            ? entry
-            : { ...entry, storyPoints: BASE_STORY_POINTS_UR[id] },
-    ])
+    Object.entries(BASE_SEERAH_SUB_URDU).map(([id, entry]) => {
+        const withPoints: SeerahSubUrdu =
+            entry.storyPoints && entry.storyPoints.length > 0
+                ? entry
+                : { ...entry, storyPoints: BASE_STORY_POINTS_UR[id] };
+        return [
+            id,
+            {
+                ...withPoints,
+                detail: enrichSeerahUrduStory(
+                    id,
+                    withPoints,
+                    'سیرت ابن ہشام، تاریخ طبری، صحیح بخاری و مسلم',
+                    'دورِ نبوت و خلافت'
+                ),
+            },
+        ];
+    })
 );

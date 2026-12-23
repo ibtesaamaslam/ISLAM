@@ -2,8 +2,8 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import {
-    BookOpen, MessageCircle, Star, Sparkles, ChevronRight,
-    Heart, GraduationCap, Bookmark, ScrollText
+    BookOpen, MessageCircle, Star, ChevronRight,
+    Heart, GraduationCap, Bookmark, ScrollText, Atom, ListChecks
 } from 'lucide-react';
 import DailyDhikrWidget from '../components/DailyDhikrWidget';
 import PrayerTimesWidget from '../components/PrayerTimesWidget';
@@ -86,8 +86,8 @@ const Home = () => {
                     </div>
                 </motion.div>
 
-                {/* 5 Feature Cards Directly Below Start the Adventure */}
-                <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-7">
+                {/* Primary Feature Cards Directly Below Start the Adventure */}
+                <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-4">
                     <FeatureCard
                         to="/quran"
                         icon={<BookOpen size={28} className="text-white" />}
@@ -128,6 +128,47 @@ const Home = () => {
                         color="bg-sky-500"
                         hoverText="group-hover:text-sky-600"
                     />
+                </div>
+
+                {/* Discover & Practice Companion Row */}
+                <div className="grid sm:grid-cols-2 gap-4 mb-7">
+                    <Link
+                        to="/discover"
+                        className="flex items-center gap-4 p-5 rounded-3xl bg-white border-4 border-white shadow-[0_8px_0_rgba(0,0,0,0.1)] hover:-translate-y-1 transition-all group"
+                    >
+                        <div className="w-14 h-14 bg-indigo-600 rounded-2xl flex items-center justify-center shrink-0 shadow-[0_4px_0_rgba(0,0,0,0.18)]">
+                            <Atom size={28} className="text-white" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-2">
+                                <h3 className="text-xl font-black text-slate-800 group-hover:text-indigo-700 transition-colors">Discover</h3>
+                                <span className="font-nastaliq text-base text-indigo-800 shrink-0" lang="ur">اسلام اور جدید دنیا</span>
+                            </div>
+                            <p className="text-slate-600 font-bold text-xs sm:text-sm leading-relaxed">
+                                Science, space, aliens, AI, bioethics, climate &amp; finance — facts, revelation &amp; scholarly clarity.
+                            </p>
+                        </div>
+                        <ChevronRight size={20} className="text-indigo-600 shrink-0" />
+                    </Link>
+
+                    <Link
+                        to="/practice"
+                        className="flex items-center gap-4 p-5 rounded-3xl bg-white border-4 border-white shadow-[0_8px_0_rgba(0,0,0,0.1)] hover:-translate-y-1 transition-all group"
+                    >
+                        <div className="w-14 h-14 bg-teal-600 rounded-2xl flex items-center justify-center shrink-0 shadow-[0_4px_0_rgba(0,0,0,0.18)]">
+                            <ListChecks size={28} className="text-white" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-2">
+                                <h3 className="text-xl font-black text-slate-800 group-hover:text-teal-700 transition-colors">Practice</h3>
+                                <span className="font-nastaliq text-base text-teal-800 shrink-0" lang="ur">عبادات کا طریقہ</span>
+                            </div>
+                            <p className="text-slate-600 font-bold text-xs sm:text-sm leading-relaxed">
+                                Step-by-step Wudu, Ghusl, Tayammum, Salah, Jumu’ah, Eid, Janazah, Fasting, Zakat &amp; Hajj.
+                            </p>
+                        </div>
+                        <ChevronRight size={20} className="text-teal-600 shrink-0" />
+                    </Link>
                 </div>
 
                 {/* Recent Reading Quick Resume Strip */}
