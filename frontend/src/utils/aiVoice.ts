@@ -80,6 +80,12 @@ function cleanGrammarForSpeech(text: string, langCode: 'ar' | 'ur' | 'en'): stri
             .replace(/\(AS\)|\(A\.S\.?\)|\bAS\b/gi, ' علیہ السلام ')
             .replace(/تَعَالَى|تعالیٰ/g, 'تعالی')
             .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
+            .replace(/\bSurah\s+([A-Za-z'\-\s]+?)\s+(\d+):(\d+)(?:[–\-](\d+))?/gi, (_m, _name, _ch, v1, v2) =>
+                v2 ? ` سورہ آیت ${v1} تا ${v2} ` : ` سورہ آیت ${v1} `
+            )
+            .replace(/\b(\d+):(\d+)(?:[–\-](\d+))?\b/g, (_m, _ch, v1, v2) =>
+                v2 ? ` آیت ${v1} تا ${v2} ` : ` آیت ${v1} `
+            )
             .replace(/\([A-Za-z0-9\s.,'\-/:;&]+\)/g, ' ')
             .replace(/[A-Za-z]+/g, ' ')
             .replace(/[•▪▸►◆●]/g, '۔ ')
@@ -98,11 +104,13 @@ function cleanGrammarForSpeech(text: string, langCode: 'ar' | 'ur' | 'en'): stri
         .replace(/\(AS\)|\(A\.S\.?\)|\bA\.S\.?\b/gi, ', peace be upon him, ')
         .replace(/\bAS\b/g, ', peace be upon him, ')
         .replace(/\(SWT\)|\bSWT\b/gi, ', glorified and exalted is He, ')
-        .replace(/\bSurah\s+([A-Za-z'\-\s]+?)\s+(\d+):(\d+)(?:[–\-](\d+))?/gi, (_m, name, ch, v1, v2) =>
-            v2 ? `Surah ${name.trim()}, chapter ${ch}, verses ${v1} to ${v2}` : `Surah ${name.trim()}, chapter ${ch}, verse ${v1}`
+        .replace(/\b(Hazrat\s+(?:Maryam|Sarah|Hajra|Hawwa|Asiya|Khadijah|Aisha|Fatimah|Hafsa|Zainab|Umm\s+Salamah|Sumayyah|Nusaybah|Aminah|Halimah)),\s*peace be upon him,/gi, '$1, peace be upon her,')
+        .replace(/\b(Hazrat\s+(?:Maryam|Sarah|Hajra|Hawwa|Asiya|Khadijah|Aisha|Fatimah|Hafsa|Zainab|Umm\s+Salamah|Sumayyah|Nusaybah|Aminah|Halimah)),\s*may Allah be pleased with them,/gi, '$1, may Allah be pleased with her,')
+        .replace(/\bSurah\s+([A-Za-z'\-\s]+?)\s+(\d+):(\d+)(?:[–\-](\d+))?/gi, (_m, name, _ch, v1, v2) =>
+            v2 ? `Surah ${name.trim()} Ayat ${v1} to ${v2}` : `Surah ${name.trim()} Ayat ${v1}`
         )
-        .replace(/\b(\d+):(\d+)(?:[–\-](\d+))?\b/g, (_m, ch, v1, v2) =>
-            v2 ? `chapter ${ch}, verses ${v1} to ${v2}` : `chapter ${ch}, verse ${v1}`
+        .replace(/\b(\d+):(\d+)(?:[–\-](\d+))?\b/g, (_m, _ch, v1, v2) =>
+            v2 ? `Ayat ${v1} to ${v2}` : `Ayat ${v1}`
         )
         .replace(/\b(\d+)\s*BCE\b/gi, '$1 before the common era')
         .replace(/\b(\d+)\s*CE\b/gi, '$1 of the common era')
@@ -181,7 +189,8 @@ interface TtsAudioPayload {
 }
 
 const ttsAudioCache = new Map<string, TtsAudioPayload>();
-const MAX_TTS_CACHE_SIZE = 60;
+const inFlightTtsRequests = new Map<string, Promise<TtsAudioPayload | null>>();
+const MAX_TTS_CACHE_SIZE = 100;
 
 function setTtsCache(key: string, value: TtsAudioPayload): void {
     if (ttsAudioCache.size >= MAX_TTS_CACHE_SIZE) {
@@ -196,7 +205,10 @@ function fetchTtsPayload(chunk: string, langTag: string): Promise<TtsAudioPayloa
     const cached = ttsAudioCache.get(cacheKey);
     if (cached) return Promise.resolve(cached);
 
-    return fetch('/api/tts', {
+    const existing = inFlightTtsRequests.get(cacheKey);
+    if (existing) return existing;
+
+    const reqPromise = fetch('/api/tts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: chunk, lang: langTag }),
@@ -214,7 +226,13 @@ function fetchTtsPayload(chunk: string, langTag: string): Promise<TtsAudioPayloa
             }
             return null;
         })
-        .catch(() => null);
+        .catch(() => null)
+        .finally(() => {
+            inFlightTtsRequests.delete(cacheKey);
+        });
+
+    inFlightTtsRequests.set(cacheKey, reqPromise);
+    return reqPromise;
 }
 
 interface PreparedChunk {
@@ -244,7 +262,7 @@ export function playAiVoiceSequence(
         const speakable = cleanGrammarForSpeech(seg.text, langCode);
         if (!speakable) return;
         const langTag = langCode === 'ar' ? 'ar-SA' : langCode === 'ur' ? 'ur-PK' : 'en-GB';
-        const chunks = chunkTextBySentences(speakable, 1450);
+        const chunks = chunkTextBySentences(speakable, 3200);
         chunks.forEach((chunk, ci) => {
             prepared.push({
                 chunk,
@@ -280,8 +298,8 @@ export function playAiVoiceSequence(
             return;
         }
 
-        // Start fetching chunk 0 immediately and prefetch upcoming chunk(s) in parallel
-        // so switching from Arabic -> Urdu -> English starts instantly with zero delay.
+        // Fetch one chunk at a time, prefetching only the single next chunk right as playback starts
+        // so Arabic -> Urdu -> English transitions remain instant without triggering TTS 429 bursts.
         const payloadPromises: Array<Promise<TtsAudioPayload | null> | undefined> = [];
         const ensureFetch = (idx: number): Promise<TtsAudioPayload | null> => {
             if (!payloadPromises[idx]) {
@@ -290,19 +308,15 @@ export function playAiVoiceSequence(
             return payloadPromises[idx]!;
         };
 
-        ensureFetch(0);
-        if (prepared.length > 1) ensureFetch(1);
-
         for (let i = 0; i < prepared.length; i++) {
             if (isAborted()) break;
             const item = prepared[i];
 
-            // Prefetch next language/chunk while waiting for & playing the current chunk
-            if (i + 1 < prepared.length) ensureFetch(i + 1);
-            if (i + 2 < prepared.length) ensureFetch(i + 2);
-
             const payload = await ensureFetch(i);
             if (isAborted()) break;
+
+            // Only prefetch the single next chunk while the current audio is playing
+            if (i + 1 < prepared.length) ensureFetch(i + 1);
 
             let playedOk = false;
             if (payload) {
@@ -407,23 +421,32 @@ function playBrowserFallback(
         }
 
         const voices = window.speechSynthesis.getVoices();
+        const FEMALE_VOICE_RE = /female|zira|hazel|susan|samantha|victoria|karen|tessa|aria|jenny|sonia|libby|maisie|salma|fatima|zariyah|uzma|hoda|laila|sara|emma|olivia|ava|clara|katja|anna|amelie|moira|fiona|serena|kate|helen/i;
+        const maleVoices = voices.filter(v => !FEMALE_VOICE_RE.test(v.name));
         let targetVoice: SpeechSynthesisVoice | undefined;
         if (langCode === 'ar') {
             targetVoice =
-                voices.find(v => /ar/i.test(v.lang) && /hamed|maged|tariq|naayf|zayd|male/i.test(v.name)) ||
-                voices.find(v => v.lang.toLowerCase().startsWith('ar-sa')) ||
-                voices.find(v => v.lang.toLowerCase().startsWith('ar'));
+                maleVoices.find(v => /ar/i.test(v.lang) && /hamed|maged|tariq|naayf|zayd|male/i.test(v.name)) ||
+                maleVoices.find(v => v.lang.toLowerCase().startsWith('ar-sa')) ||
+                maleVoices.find(v => v.lang.toLowerCase().startsWith('ar'));
         } else if (langCode === 'ur') {
             targetVoice =
-                voices.find(v => /ur/i.test(v.lang) && /asad|salman|male/i.test(v.name)) ||
-                voices.find(v => v.lang.toLowerCase().startsWith('ur-pk')) ||
-                voices.find(v => v.lang.toLowerCase().startsWith('ur'));
+                maleVoices.find(v => /ur/i.test(v.lang) && /asad|salman|male/i.test(v.name)) ||
+                maleVoices.find(v => v.lang.toLowerCase().startsWith('ur-pk')) ||
+                maleVoices.find(v => v.lang.toLowerCase().startsWith('ur'));
         } else {
             targetVoice =
-                voices.find(v => /en-gb/i.test(v.lang) && /ryan|daniel|george|oliver|arthur|male/i.test(v.name)) ||
-                voices.find(v => /en/i.test(v.lang) && /ryan|daniel|george|david|mark|alex|male/i.test(v.name)) ||
-                voices.find(v => v.lang.toLowerCase().startsWith('en-gb')) ||
-                voices.find(v => v.lang.toLowerCase().startsWith('en'));
+                maleVoices.find(v => /en-gb/i.test(v.lang) && /ryan|daniel|george|oliver|arthur|male/i.test(v.name)) ||
+                maleVoices.find(v => /en/i.test(v.lang) && /ryan|daniel|george|david|mark|alex|male/i.test(v.name)) ||
+                maleVoices.find(v => v.lang.toLowerCase().startsWith('en-gb')) ||
+                maleVoices.find(v => v.lang.toLowerCase().startsWith('en'));
+        }
+
+        // Never fall back to a female voice if only female system voices exist
+        if (!targetVoice && voices.length > 0 && maleVoices.length === 0) {
+            options.onEnd?.();
+            resolve();
+            return;
         }
 
         let idx = 0;
@@ -437,8 +460,8 @@ function playBrowserFallback(
             }
             const utter = new SpeechSynthesisUtterance(sentences[idx]);
             utter.lang = langCode === 'ar' ? 'ar-SA' : langCode === 'ur' ? 'ur-PK' : 'en-GB';
-            utter.rate = langCode === 'ar' ? 0.86 : langCode === 'ur' ? 0.90 : 0.92;
-            utter.pitch = 0.88;
+            utter.rate = langCode === 'ar' ? 0.86 : langCode === 'ur' ? 0.90 : 0.90;
+            utter.pitch = 0.84;
             if (targetVoice) utter.voice = targetVoice;
 
             utter.onstart = () => {

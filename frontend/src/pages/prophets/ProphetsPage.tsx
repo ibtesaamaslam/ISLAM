@@ -23,6 +23,142 @@ import MasteryQuizModal from '../../components/MasteryQuizModal';
 
 type PlayLangMode = 'ur' | 'en';
 
+const URDU_NUMBERS: Record<number, string> = {
+    1: 'ایک',
+    2: 'دو',
+    3: 'تین',
+    4: 'چار',
+    5: 'پانچ',
+    6: 'چھ',
+    7: 'سات',
+    8: 'آٹھ',
+    9: 'نو',
+    10: 'دس',
+    11: 'گیارہ',
+    12: 'بارہ',
+    13: 'تیرہ',
+    14: 'چودہ',
+    15: 'پندرہ',
+    16: 'سولہ',
+    17: 'سترہ',
+    18: 'اٹھارہ',
+    19: 'انیس',
+    20: 'بیس',
+    21: 'اکیس',
+    22: 'بائیس',
+    23: 'تئیس',
+    24: 'چوبیس',
+    25: 'پچیس',
+    26: 'چھبیس',
+    27: 'ستائیس',
+    28: 'اٹھائیس',
+    29: 'انتیس',
+    30: 'تیس',
+};
+
+function toUrduCounting(num: number): string {
+    return URDU_NUMBERS[num] || String(num);
+}
+
+const SURAH_NAMES_URDU: Record<string, string> = {
+    'Al-Fatihah': 'الفاتحہ',
+    'Al-Baqarah': 'البقرہ',
+    'Aal ‘Imran': 'آل عمران',
+    "Aal 'Imran": 'آل عمران',
+    "Al-'Imran": 'آل عمران',
+    'An-Nisa': 'النساء',
+    'Al-Ma’idah': 'المائدہ',
+    "Al-Ma'idah": 'المائدہ',
+    'Al-An’am': 'الانعام',
+    "Al-An'am": 'الانعام',
+    'Al-A’raf': 'الاعراف',
+    "Al-A'raf": 'الاعراف',
+    'Al-Anfal': 'الانفال',
+    'At-Tawbah': 'التوبہ',
+    'Yunus': 'یونس',
+    'Hud': 'ہود',
+    'Yusuf': 'یوسف',
+    'Ar-Ra’d': 'الرعد',
+    'Ibrahim': 'ابراہیم',
+    'Al-Hijr': 'الحجر',
+    'An-Nahl': 'النحل',
+    'Al-Isra': 'الاسراء',
+    'Al-Kahf': 'الکہف',
+    'Maryam': 'مریم',
+    'Ta-Ha': 'طہٰ',
+    'Al-Anbiya': 'الانبیاء',
+    'Al-Hajj': 'الحج',
+    'Al-Mu’minun': 'المومنون',
+    "Al-Mu'minun": 'المومنون',
+    'An-Nur': 'النور',
+    'Al-Furqan': 'الفرقان',
+    'Ash-Shu’ara': 'الشعراء',
+    "Ash-Shu'ara": 'الشعراء',
+    'An-Naml': 'النمل',
+    'Al-Qasas': 'القصص',
+    'Al-Ankabut': 'العنکبوت',
+    'Ar-Rum': 'الروم',
+    'Luqman': 'لقمان',
+    'As-Sajdah': 'السجدہ',
+    'Al-Ahzab': 'الاحزاب',
+    'Saba': 'سبا',
+    'Fatir': 'فاطر',
+    'Ya-Sin': 'یسٰ',
+    'As-Saffat': 'الصافات',
+    'Sad': 'ص',
+    'Az-Zumar': 'الزمر',
+    'Ghafir': 'غافر',
+    'Fussilat': 'فصلت',
+    'Ash-Shura': 'الشوریٰ',
+    'Az-Zukhruf': 'الزخرف',
+    'Ad-Dukhan': 'الدخان',
+    'Al-Jathiyah': 'الجاثیہ',
+    'Al-Ahqaf': 'الاحقاف',
+    'Muhammad': 'محمد',
+    'Al-Fath': 'الفتح',
+    'Al-Hujurat': 'الحجرات',
+    'Qaf': 'ق',
+    'Adh-Dhariyat': 'الذاریات',
+    'At-Tur': 'الطور',
+    'An-Najm': 'النجم',
+    'Al-Qamar': 'القمر',
+    'Ar-Rahman': 'الرحمٰن',
+    'Al-Waqi’ah': 'الواقعہ',
+    'Al-Hadid': 'الحدید',
+    'Al-Mujadilah': 'المجادلہ',
+    'As-Saff': 'الصف',
+    'Al-Jumu’ah': 'الجمعہ',
+    'At-Taghabun': 'التغابن',
+    'At-Talaq': 'الطلاق',
+    'At-Tahrim': 'التحریم',
+    'Al-Mulk': 'الملک',
+    'Al-Qalam': 'القلم',
+    'Nuh': 'نوح',
+    'Al-Jinn': 'الجن',
+    'Al-Muzzammil': 'المزمل',
+    'Al-Muddaththir': 'المدثر',
+    'Ad-Duha': 'الضحیٰ',
+    'Ash-Sharh': 'الم نشرح',
+    'Al-Alaq': 'العلق',
+    'Al-Qadr': 'القدر',
+    'Al-Kawthar': 'الکوثر',
+    'Al-Ikhlas': 'الاخلاص',
+};
+
+function formatQuranRefForSpeech(rawRef: string, mode: PlayLangMode): string {
+    // e.g. "Surah Yusuf 12:23" -> EN: "Surah Yusuf Ayat 23" | UR: "سورہ یوسف آیت 23"
+    const m = rawRef.match(/Surah\s+(.+?)\s+(\d+):(\d+)(?:[–\-](\d+))?/i);
+    if (!m) return rawRef;
+    const surahNameEn = m[1].trim();
+    const v1 = m[3];
+    const v2 = m[4];
+    if (mode === 'ur') {
+        const urName = SURAH_NAMES_URDU[surahNameEn] || surahNameEn;
+        return v2 ? `سورہ ${urName}، آیت ${v1} تا ${v2}` : `سورہ ${urName}، آیت ${v1}`;
+    }
+    return v2 ? `Surah ${surahNameEn} Ayat ${v1} to ${v2}` : `Surah ${surahNameEn} Ayat ${v1}`;
+}
+
 export default function ProphetsPage() {
     const {
         completedProphets,
@@ -45,9 +181,16 @@ export default function ProphetsPage() {
     const activeCtrlRef = useRef<VoicePlaybackController | null>(null);
     const playSessionRef = useRef(0);
     const detailRef = useRef<HTMLDivElement | null>(null);
+    const scrollTimerRef = useRef<number | null>(null);
+    const lastScrolledDomIdRef = useRef<string | null>(null);
 
     const stopVoice = () => {
         playSessionRef.current += 1;
+        if (scrollTimerRef.current !== null) {
+            window.clearTimeout(scrollTimerRef.current);
+            scrollTimerRef.current = null;
+        }
+        lastScrolledDomIdRef.current = null;
         if (activeCtrlRef.current) {
             activeCtrlRef.current.stop();
             activeCtrlRef.current = null;
@@ -63,13 +206,23 @@ export default function ProphetsPage() {
         return () => stopVoice();
     }, []);
 
-    const scrollToElementById = (elId: string) => {
-        window.setTimeout(() => {
+    // Scroll ONCE per active card so tall multi-paragraph cards always start cleanly
+    // right below the sticky top navbar and never drift or jump ahead mid-point.
+    const scrollToElementById = (elId: string, force = false) => {
+        if (!force && lastScrolledDomIdRef.current === elId) return;
+        lastScrolledDomIdRef.current = elId;
+        if (scrollTimerRef.current !== null) {
+            window.clearTimeout(scrollTimerRef.current);
+        }
+        scrollTimerRef.current = window.setTimeout(() => {
+            scrollTimerRef.current = null;
             const el = document.getElementById(elId);
-            if (el) {
-                el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            }
-        }, 60);
+            if (!el) return;
+            const rect = el.getBoundingClientRect();
+            const topOffset = 92; // clean breathing room below sticky header
+            const targetTop = Math.max(0, window.scrollY + rect.top - topOffset);
+            window.scrollTo({ top: targetTop, behavior: 'smooth' });
+        }, 80);
     };
 
     const filteredProphets = useMemo(() => {
@@ -159,27 +312,29 @@ export default function ProphetsPage() {
 
             if (verse) {
                 segments.push({ text: verse.arabic, lang: 'ar-SA' });
-                segmentMeta.push({ highlightId: stepDomId, label: `Stage ${step.stepNumber} · Arabic Ayah` });
+                segmentMeta.push({ highlightId: stepDomId, label: `Point ${step.stepNumber} · Arabic Ayah` });
             }
 
             if (mode === 'ur') {
+                const spokenRef = verse ? formatQuranRefForSpeech(verse.ref, 'ur') : '';
                 const textUr = [
-                    `مرحلہ ${step.stepNumber}۔ ${step.headingUrdu}۔ ${step.detailUrdu}`,
-                    verse ? `قرآنی آیت کا ترجمہ: ${verse.urdu}۔ حوالہ: ${verse.ref}` : '',
+                    `نمبر ${toUrduCounting(step.stepNumber)}۔ ${step.headingUrdu}۔ ${step.detailUrdu.replace(/\n\s*\n+/g, '۔ ').replace(/\n+/g, ' ')}`,
+                    verse ? `قرآنی آیت کا ترجمہ، ${spokenRef}: ${verse.urdu}` : '',
                 ]
                     .filter(Boolean)
                     .join(' ');
                 segments.push({ text: textUr, lang: 'ur-PK' });
-                segmentMeta.push({ highlightId: stepDomId, label: `Stage ${step.stepNumber} · Urdu` });
+                segmentMeta.push({ highlightId: stepDomId, label: `Point ${step.stepNumber} · Urdu` });
             } else {
+                const spokenRef = verse ? formatQuranRefForSpeech(verse.ref, 'en') : '';
                 const textEn = [
-                    `Stage ${step.stepNumber}: ${step.heading}. ${step.detailEnglish}`,
-                    verse ? `In the Holy Quran, ${verse.ref}, Allah reveals: ${verse.english}` : '',
+                    `Point number ${step.stepNumber}. ${step.heading}. ${step.detailEnglish.replace(/\n\s*\n+/g, '. ').replace(/\n+/g, ' ')}`,
+                    verse ? `Reference: ${spokenRef}. Allah reveals: ${verse.english}` : '',
                 ]
                     .filter(Boolean)
                     .join(' ');
                 segments.push({ text: textEn, lang: 'en-GB' });
-                segmentMeta.push({ highlightId: stepDomId, label: `Stage ${step.stepNumber} · English` });
+                segmentMeta.push({ highlightId: stepDomId, label: `Point ${step.stepNumber} · English` });
             }
         });
 
@@ -237,23 +392,25 @@ export default function ProphetsPage() {
         const labels = [verse ? 'Arabic Ayah' : 'Arabic'];
 
         if (mode === 'ur') {
+            const spokenRef = verse ? formatQuranRefForSpeech(verse.ref, 'ur') : '';
             const urduSpeech = [
-                `${step.stepNumber}۔ ${step.headingUrdu}۔ ${step.detailUrdu}`,
-                verse ? `قرآنی آیت کا اردو ترجمہ: ${verse.urdu}` : '',
+                `نمبر ${toUrduCounting(step.stepNumber)}۔ ${step.headingUrdu}۔ ${step.detailUrdu.replace(/\n\s*\n+/g, '۔ ').replace(/\n+/g, ' ')}`,
+                verse ? `قرآنی آیت کا ترجمہ، ${spokenRef}: ${verse.urdu}` : '',
             ]
                 .filter(Boolean)
                 .join(' ');
             segments.push({ text: urduSpeech, lang: 'ur-PK' });
-            labels.push('Urdu');
+            labels.push(`Point ${step.stepNumber} · Urdu`);
         } else {
+            const spokenRef = verse ? formatQuranRefForSpeech(verse.ref, 'en') : '';
             const englishSpeech = [
-                `Stage ${step.stepNumber}: ${step.heading}. ${step.detailEnglish}`,
-                verse ? `In the Holy Quran, ${verse.ref}: ${verse.english}` : '',
+                `Point number ${step.stepNumber}. ${step.heading}. ${step.detailEnglish.replace(/\n\s*\n+/g, '. ').replace(/\n+/g, ' ')}`,
+                verse ? `Reference: ${spokenRef}. ${verse.english}` : '',
             ]
                 .filter(Boolean)
                 .join(' ');
             segments.push({ text: englishSpeech, lang: 'en-GB' });
-            labels.push('English');
+            labels.push(`Point ${step.stepNumber} · English`);
         }
 
         try {
@@ -699,17 +856,21 @@ export default function ProphetsPage() {
                                             </div>
                                         </div>
 
-                                        {/* English Detailed Story */}
-                                        <p className="text-sm sm:text-base font-semibold text-slate-800 leading-relaxed">
-                                            {step.detailEnglish}
-                                        </p>
+                                        {/* English Detailed Story (multi-paragraph) */}
+                                        <div className="space-y-3">
+                                            {step.detailEnglish.split(/\n\s*\n/).map((para, pIdx) => (
+                                                <p key={pIdx} className="text-sm sm:text-base font-semibold text-slate-800 leading-relaxed">
+                                                    {para.trim()}
+                                                </p>
+                                            ))}
+                                        </div>
 
                                         {/* Verified Quranic Ayat Block (Arabic + Urdu + English) */}
                                         {verse && (
                                             <div className="bg-gradient-to-br from-emerald-50 via-teal-50/70 to-sky-50 border-2 border-emerald-300 rounded-2xl p-4 sm:p-5 space-y-3">
                                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                                     <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-black uppercase tracking-wider">
-                                                        <BookOpen size={12} /> Quranic Ayat · {verse.ref}
+                                                        <BookOpen size={12} /> Quranic Ayat · {formatQuranRefForSpeech(verse.ref, 'en')}
                                                     </span>
                                                     <span className="font-nastaliq text-sm text-emerald-900 font-bold" dir="rtl">
                                                         قرآنِ مجید سے براہِ راست حوالہ
@@ -728,7 +889,7 @@ export default function ProphetsPage() {
 
                                                 <div className="pt-2.5 border-t border-emerald-200/80">
                                                     <p className="text-xs sm:text-sm font-bold text-emerald-950 italic leading-relaxed">
-                                                        “{verse.english}” — <span className="not-italic font-black">{verse.ref}</span>
+                                                        “{verse.english}” — <span className="not-italic font-black">{formatQuranRefForSpeech(verse.ref, 'en')}</span>
                                                     </p>
                                                     {verse.contextNote && (
                                                         <p className="text-xs font-semibold text-slate-600 mt-1">
@@ -739,14 +900,18 @@ export default function ProphetsPage() {
                                             </div>
                                         )}
 
-                                        {/* Urdu Detailed Story Box */}
-                                        <div className="bg-amber-50/80 border-2 border-amber-200/90 rounded-2xl p-4 text-right space-y-1.5" dir="rtl">
+                                        {/* Urdu Detailed Story Box (multi-paragraph) */}
+                                        <div className="bg-amber-50/80 border-2 border-amber-200/90 rounded-2xl p-4 sm:p-5 text-right space-y-2.5" dir="rtl">
                                             <p className="font-nastaliq text-lg sm:text-xl font-bold text-amber-950 leading-[2]">
                                                 {step.stepNumber}۔ {step.headingUrdu}
                                             </p>
-                                            <p className="font-nastaliq text-base sm:text-lg text-slate-800 leading-[2.35]">
-                                                {step.detailUrdu}
-                                            </p>
+                                            <div className="space-y-3">
+                                                {step.detailUrdu.split(/\n\s*\n/).map((para, pIdx) => (
+                                                    <p key={pIdx} className="font-nastaliq text-base sm:text-lg text-slate-800 leading-[2.4]">
+                                                        {para.trim()}
+                                                    </p>
+                                                ))}
+                                            </div>
                                         </div>
 
                                         {/* Verified Reference */}

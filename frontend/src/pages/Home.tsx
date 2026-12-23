@@ -92,14 +92,14 @@ const Home = () => {
                         to="/quran"
                         icon={<BookOpen size={28} className="text-white" />}
                         title="Holy Quran"
-                        desc="Read, listen, explain, and pass 50-Q Surah exams."
+                        desc="The eternal Word of Allah — guidance, mercy, and light for the soul."
                         color="bg-emerald-500"
                         hoverText="group-hover:text-emerald-600"
                     />
                     <FeatureCard
                         to="/hadith"
                         icon={<Star size={28} className="text-white" />}
-                        title="4 Hadith Books"
+                        title="Hadith Books"
                         desc="Bukhari, Muslim, Abu Dawood & Tirmidhi with chapter exams."
                         color="bg-amber-500"
                         hoverText="group-hover:text-amber-600"
@@ -107,7 +107,7 @@ const Home = () => {
                     <FeatureCard
                         to="/learn"
                         icon={<GraduationCap size={28} className="text-white" />}
-                        title="Learn & Way of Life"
+                        title="Learn the Way of Life"
                         desc="Seerah, Fiqh, Morals, Social Life, Career & Quizzes."
                         color="bg-purple-500"
                         hoverText="group-hover:text-purple-600"
@@ -115,7 +115,7 @@ const Home = () => {
                     <FeatureCard
                         to="/prophets"
                         icon={<ScrollText size={28} className="text-white" />}
-                        title="25 Prophets"
+                        title="Life of Prophets"
                         desc="Complete detailed timelines from Adam (AS) to Muhammad ﷺ."
                         color="bg-orange-500"
                         hoverText="group-hover:text-orange-600"
