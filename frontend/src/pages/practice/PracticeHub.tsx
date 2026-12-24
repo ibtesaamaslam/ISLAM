@@ -23,8 +23,17 @@ import {
   type PracticeCategory,
   type PracticeGuide,
 } from '../../data/practiceGuidesData';
+import { getPracticeUrdu } from '../../data/practiceUrduData';
 import PracticeStepDiagram from '../../components/PracticeStepDiagram';
 import { playAiVoiceSequence, stopCurrentAiVoice } from '../../utils/aiVoice';
+
+const PRACTICE_CATEGORY_URDU: Record<PracticeCategory, string> = {
+  All: 'تمام رہنمائیاں',
+  'Purification (Taharah)': 'طہارت اور پاکیزگی',
+  'Prayer (Salah)': 'نماز اور عبادات',
+  'Fasting, Charity & Pilgrimage': 'روزہ، زکوٰۃ اور حج',
+  'Daily Life & Muslim Conduct': 'روزمرہ زندگی اور اخلاق',
+};
 
 function readChecklist(guideId: string): number[] {
   try {
@@ -35,6 +44,87 @@ function readChecklist(guideId: string): number[] {
   } catch {
     return [];
   }
+}
+
+/** Detects inline numbered sequences like "1) ... 2) ..." or "1. ... · 2. ..." and splits them into crisp list items. */
+function parseInlineNumberedList(text: string): Array<{ num: string; content: string }> | null {
+  const matches = [...text.matchAll(/(?:^|[•·\s])(\d{1,2})\s*[).]\s+/g)];
+  if (matches.length < 3) return null;
+
+  // Require strictly starting with 1 and ascending to avoid false positives on dates/citations
+  const firstNum = Number(matches[0][1]);
+  if (firstNum !== 1) return null;
+
+  const items: Array<{ num: string; content: string }> = [];
+  for (let i = 0; i < matches.length; i++) {
+    const match = matches[i];
+    const startIdx = (match.index ?? 0) + match[0].length;
+    const endIdx = i + 1 < matches.length ? matches[i + 1].index ?? text.length : text.length;
+    const raw = text.slice(startIdx, endIdx).replace(/[•·.\-۔]+$/g, '').trim();
+    if (!raw) continue;
+    items.push({ num: match[1], content: raw });
+  }
+  return items.length >= 3 ? items : null;
+}
+
+function FormattedBilingualText({
+  text,
+  isUrdu,
+}: {
+  text: string;
+  isUrdu: boolean;
+}) {
+  const listItems = useMemo(() => parseInlineNumberedList(text), [text]);
+
+  if (listItems) {
+    return (
+      <ul
+        className={`grid sm:grid-cols-2 gap-2.5 ${isUrdu ? 'text-right' : 'text-left'}`}
+        dir={isUrdu ? 'rtl' : 'ltr'}
+      >
+        {listItems.map(item => (
+          <li
+            key={`${item.num}-${item.content.slice(0, 12)}`}
+            className={`flex items-start gap-2.5 rounded-xl bg-white/95 border ${
+              isUrdu ? 'border-emerald-200 p-3' : 'border-sky-200 p-3'
+            }`}
+          >
+            <span
+              className={`w-7 h-7 rounded-full shrink-0 text-white text-xs font-black flex items-center justify-center tabular-nums mt-0.5 ${
+                isUrdu ? 'bg-emerald-600' : 'bg-sky-600'
+              }`}
+            >
+              {item.num}
+            </span>
+            <span
+              className={
+                isUrdu
+                  ? 'font-nastaliq text-base sm:text-lg text-slate-900 leading-[2.1] flex-1'
+                  : 'text-sm sm:text-base font-bold text-slate-800 leading-snug flex-1'
+              }
+              lang={isUrdu ? 'ur' : undefined}
+            >
+              {item.content}
+            </span>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
+  return (
+    <p
+      className={
+        isUrdu
+          ? 'font-nastaliq text-lg sm:text-xl text-slate-900 text-right leading-[2.3]'
+          : 'text-sm sm:text-base font-semibold text-slate-800 leading-relaxed'
+      }
+      dir={isUrdu ? 'rtl' : 'ltr'}
+      lang={isUrdu ? 'ur' : undefined}
+    >
+      {text}
+    </p>
+  );
 }
 
 export default function PracticeHub() {
@@ -92,17 +182,23 @@ export default function PracticeHub() {
     return PRACTICE_GUIDES.filter(guide => {
       if (selectedCategory !== 'All' && guide.category !== selectedCategory) return false;
       if (!q) return true;
+      const ur = getPracticeUrdu(guide.id);
       const haystack = [
         guide.title,
         guide.titleUr,
         guide.arabicTitle,
         guide.category,
+        PRACTICE_CATEGORY_URDU[guide.category],
         guide.summaryUr,
         guide.summaryEn,
         ...guide.steps.map(
           s =>
             `${s.heading} ${s.headingUr} ${s.instructionUr} ${s.instructionEn} ${s.arabic || ''} ${s.transliteration || ''} ${s.translationEn || ''} ${s.translationUr || ''} ${s.reference || ''}`
         ),
+        ...(ur?.commonMistakesUr || []),
+        ...(ur?.conditionsUr || []),
+        ...(ur?.invalidatorsUr || []),
+        ...(ur?.checklistUr || []),
         ...guide.references,
       ]
         .join(' ')
@@ -170,6 +266,7 @@ export default function PracticeHub() {
 
   // DETAIL VIEW
   if (activeGuide) {
+    const urData = getPracticeUrdu(activeGuide.id);
     const prevGuide = activeIndex > 0 ? PRACTICE_GUIDES[activeIndex - 1] : null;
     const nextGuide =
       activeIndex >= 0 && activeIndex < PRACTICE_GUIDES.length - 1
@@ -183,7 +280,7 @@ export default function PracticeHub() {
     return (
       <div className="min-h-screen bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] bg-fixed bg-sky-300 pb-32">
         <div className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b-2 border-sky-200 shadow-sm">
-          <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+          <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={closeGuide}
@@ -191,6 +288,9 @@ export default function PracticeHub() {
             >
               <ArrowLeft size={16} />
               <span>All Guides</span>
+              <span className="font-nastaliq text-sm text-slate-600 hidden sm:inline" lang="ur">
+                تمام رہنمائیاں
+              </span>
             </button>
 
             <span className="px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-black text-emerald-900 tabular-nums">
@@ -199,13 +299,18 @@ export default function PracticeHub() {
           </div>
         </div>
 
-        <main className="max-w-4xl mx-auto px-4 pt-6 space-y-6">
+        <main className="max-w-5xl mx-auto px-4 pt-6 space-y-6">
           {/* Green Hero Card */}
           <section className="bg-emerald-700 text-white rounded-3xl p-6 sm:p-8 border-4 border-yellow-300 shadow-[0_8px_0_rgba(0,0,0,0.14)] space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <span className="text-xs font-black uppercase tracking-wider px-3 py-1 rounded-full bg-white/20">
-                {activeGuide.category} · {activeGuide.estimatedTime}
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-black uppercase tracking-wider px-3 py-1 rounded-full bg-white/20">
+                  {activeGuide.category} · {activeGuide.estimatedTime}
+                </span>
+                <span className="font-nastaliq text-base text-yellow-200" lang="ur">
+                  {PRACTICE_CATEGORY_URDU[activeGuide.category]}
+                </span>
+              </div>
               <span className="font-arabic text-2xl sm:text-3xl text-yellow-200" dir="rtl" lang="ar">
                 {activeGuide.arabicTitle}
               </span>
@@ -213,23 +318,23 @@ export default function PracticeHub() {
 
             <div>
               <h1 className="text-2xl sm:text-4xl font-black leading-tight">{activeGuide.title}</h1>
-              <p className="font-nastaliq text-xl sm:text-2xl text-yellow-200 text-right mt-2" lang="ur">
+              <p className="font-nastaliq text-2xl sm:text-3xl text-yellow-200 text-right mt-2 leading-[2]" dir="rtl" lang="ur">
                 {activeGuide.titleUr}
               </p>
             </div>
 
             {/* Two-Box Summary: Urdu FIRST, English SECOND */}
             <div className="space-y-3">
-              <div className="rounded-2xl bg-emerald-800/75 border border-yellow-200/40 p-4">
+              <div className="rounded-2xl bg-emerald-800/80 border border-yellow-200/45 p-5">
                 <p
-                  className="font-nastaliq text-base sm:text-lg text-white text-right leading-[2.15]"
+                  className="font-nastaliq text-lg sm:text-xl text-white text-right leading-[2.25]"
                   dir="rtl"
                   lang="ur"
                 >
                   {activeGuide.summaryUr}
                 </p>
               </div>
-              <div className="rounded-2xl bg-white/12 border border-white/25 p-4">
+              <div className="rounded-2xl bg-white/12 border border-white/25 p-5">
                 <p className="text-sm sm:text-base text-emerald-50 font-semibold leading-relaxed">
                   {activeGuide.summaryEn}
                 </p>
@@ -243,12 +348,12 @@ export default function PracticeHub() {
 
           {/* Daily Prayer Rak'ahs Breakdown Table (with Timing + Nafal!) */}
           {activeGuide.rakahTable && (
-            <section className="bg-white rounded-3xl p-5 sm:p-6 border-4 border-emerald-200 shadow-[0_6px_0_rgba(16,185,129,0.14)] space-y-3">
+            <section className="bg-white rounded-3xl p-5 sm:p-7 border-4 border-emerald-200 shadow-[0_6px_0_rgba(16,185,129,0.14)] space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-xl font-black text-slate-900">
+                <h2 className="text-xl sm:text-2xl font-black text-slate-900">
                   Daily Prayer Rak’ahs Breakdown
                 </h2>
-                <span className="font-nastaliq text-base text-emerald-800" lang="ur">
+                <span className="font-nastaliq text-lg sm:text-xl text-emerald-900" lang="ur">
                   پانچوں نمازوں کی رکعات، وقت اور نوافل
                 </span>
               </div>
@@ -256,14 +361,14 @@ export default function PracticeHub() {
                 <table className="w-full text-left border-collapse text-xs sm:text-sm">
                   <thead>
                     <tr className="bg-emerald-50 text-emerald-950 border-b-2 border-emerald-200">
-                      <th className="p-3 font-black whitespace-nowrap">Prayer</th>
-                      <th className="p-3 font-black whitespace-nowrap">Timing</th>
+                      <th className="p-3 font-black whitespace-nowrap">Prayer / نماز</th>
+                      <th className="p-3 font-black whitespace-nowrap">Timing / وقت</th>
                       <th className="p-3 font-black whitespace-nowrap">Sunnah Before</th>
-                      <th className="p-3 font-black whitespace-nowrap">Fard</th>
+                      <th className="p-3 font-black whitespace-nowrap">Fard / فرض</th>
                       <th className="p-3 font-black whitespace-nowrap">Sunnah After</th>
-                      <th className="p-3 font-black whitespace-nowrap">Witr</th>
+                      <th className="p-3 font-black whitespace-nowrap">Witr / وتر</th>
                       <th className="p-3 font-black whitespace-nowrap bg-emerald-100/80 text-emerald-900">
-                        Nafl
+                        Nafl / نفل
                       </th>
                     </tr>
                   </thead>
@@ -275,7 +380,7 @@ export default function PracticeHub() {
                       >
                         <td className="p-3 whitespace-nowrap">
                           <div className="font-black text-slate-900">{row.prayer}</div>
-                          <div className="font-nastaliq text-sm text-emerald-800" lang="ur">
+                          <div className="font-nastaliq text-base text-emerald-800" lang="ur">
                             {row.prayerUr}
                           </div>
                         </td>
@@ -301,11 +406,16 @@ export default function PracticeHub() {
             </section>
           )}
 
-          {/* Numbered Steps Walkthrough — Clear Two-Box Urdu-First + English-Second */}
+          {/* Numbered Steps Walkthrough — Clear Two-Box Urdu-First + English-Second with Smart List Detection */}
           <section className="space-y-5">
-            <h2 className="text-2xl font-black text-slate-900 bg-white/95 inline-block px-5 py-2 rounded-full border-2 border-white shadow-sm">
-              Step-by-Step Walkthrough ({activeGuide.steps.length} Steps)
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-white/95 px-5 py-3 rounded-2xl border-2 border-white shadow-sm">
+              <h2 className="text-xl sm:text-2xl font-black text-slate-900">
+                Step-by-Step Walkthrough ({activeGuide.steps.length} Steps)
+              </h2>
+              <span className="font-nastaliq text-lg sm:text-xl text-emerald-900" lang="ur">
+                قدم بہ قدم مکمل طریقہ
+              </span>
+            </div>
 
             {activeGuide.steps.map((step, idx) => {
               const enKey = `${activeGuide.id}-${idx}-en`;
@@ -313,22 +423,23 @@ export default function PracticeHub() {
               return (
                 <article
                   key={step.stepNumber}
-                  className="bg-white rounded-3xl p-5 sm:p-6 border-4 border-white shadow-[0_7px_0_rgba(0,0,0,0.09)] space-y-4"
+                  className="bg-white rounded-3xl p-5 sm:p-7 border-4 border-white shadow-[0_7px_0_rgba(0,0,0,0.09)] space-y-4"
                 >
                   {/* Step Header */}
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="flex items-start gap-3">
                       <span
-                        className={`w-10 h-10 rounded-2xl ${activeGuide.accentColor} text-white font-black text-base flex items-center justify-center shrink-0 shadow-sm tabular-nums`}
+                        className={`w-11 h-11 rounded-2xl ${activeGuide.accentColor} text-white font-black text-lg flex items-center justify-center shrink-0 shadow-sm tabular-nums`}
                       >
                         {step.stepNumber}
                       </span>
                       <div>
-                        <h3 className="text-lg sm:text-xl font-black text-slate-900 leading-snug">
+                        <h3 className="text-lg sm:text-2xl font-black text-slate-900 leading-snug">
                           {step.heading}
                         </h3>
                         <p
-                          className="font-nastaliq text-lg text-emerald-800 text-right mt-0.5"
+                          className="font-nastaliq text-xl text-emerald-800 text-right mt-1"
+                          dir="rtl"
                           lang="ur"
                         >
                           {step.headingUr}
@@ -340,7 +451,7 @@ export default function PracticeHub() {
                       <button
                         type="button"
                         onClick={() => playStepAudio(activeGuide, idx, 'ur')}
-                        className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-black cursor-pointer transition-colors ${
+                        className={`inline-flex items-center gap-1 px-3.5 py-2 rounded-full text-xs font-black cursor-pointer transition-colors ${
                           playingKey === urKey
                             ? 'bg-amber-400 text-slate-900'
                             : 'bg-emerald-50 text-emerald-900 hover:bg-emerald-100 border border-emerald-200'
@@ -349,14 +460,14 @@ export default function PracticeHub() {
                         {playingKey === urKey ? (
                           <Square size={12} fill="currentColor" />
                         ) : (
-                          <Volume2 size={13} />
+                          <Volume2 size={14} />
                         )}
                         <span>Urdu</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => playStepAudio(activeGuide, idx, 'en')}
-                        className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-black cursor-pointer transition-colors ${
+                        className={`inline-flex items-center gap-1 px-3.5 py-2 rounded-full text-xs font-black cursor-pointer transition-colors ${
                           playingKey === enKey
                             ? 'bg-amber-400 text-slate-900'
                             : 'bg-sky-50 text-sky-900 hover:bg-sky-100 border border-sky-200'
@@ -365,7 +476,7 @@ export default function PracticeHub() {
                         {playingKey === enKey ? (
                           <Square size={12} fill="currentColor" />
                         ) : (
-                          <Volume2 size={13} />
+                          <Volume2 size={14} />
                         )}
                         <span>English</span>
                       </button>
@@ -375,35 +486,30 @@ export default function PracticeHub() {
                   {/* Crisp Generated Illustration or Sequence Diagram */}
                   {step.diagramKey && <PracticeStepDiagram diagramKey={step.diagramKey} />}
 
-                  {/* BOX 1: URDU FIRST */}
-                  <div className="rounded-2xl p-4 sm:p-5 bg-emerald-50/85 border-2 border-emerald-200 space-y-1.5">
+                  {/* BOX 1: URDU FIRST (auto-renders numbered sequences as a clean vertical/grid list!) */}
+                  <div className="rounded-2xl p-5 sm:p-6 bg-emerald-50/85 border-2 border-emerald-200 space-y-3">
                     <div className="flex items-center justify-end">
-                      <span className="font-nastaliq text-sm font-bold text-emerald-800 px-2.5 py-0.5 rounded-full bg-white border border-emerald-200" lang="ur">
+                      <span
+                        className="font-nastaliq text-base font-bold text-emerald-900 px-3 py-0.5 rounded-full bg-white border border-emerald-200"
+                        lang="ur"
+                      >
                         اردو وضاحت
                       </span>
                     </div>
-                    <p
-                      className="font-nastaliq text-base sm:text-lg text-slate-900 text-right leading-[2.2]"
-                      dir="rtl"
-                      lang="ur"
-                    >
-                      {step.instructionUr}
-                    </p>
+                    <FormattedBilingualText text={step.instructionUr} isUrdu />
                   </div>
 
-                  {/* BOX 2: ENGLISH SECOND */}
-                  <div className="rounded-2xl p-4 sm:p-5 bg-sky-50/85 border-2 border-sky-200 space-y-1.5">
-                    <span className="inline-block text-[10px] font-black uppercase tracking-wider text-sky-800 px-2.5 py-0.5 rounded-full bg-white border border-sky-200">
+                  {/* BOX 2: ENGLISH SECOND (auto-renders numbered sequences as a clean list!) */}
+                  <div className="rounded-2xl p-5 sm:p-6 bg-sky-50/85 border-2 border-sky-200 space-y-3">
+                    <span className="inline-block text-[11px] font-black uppercase tracking-wider text-sky-900 px-3 py-1 rounded-full bg-white border border-sky-200">
                       English Guide
                     </span>
-                    <p className="text-sm sm:text-base font-semibold text-slate-800 leading-relaxed">
-                      {step.instructionEn}
-                    </p>
+                    <FormattedBilingualText text={step.instructionEn} isUrdu={false} />
                   </div>
 
                   {/* Arabic Recitation / Dua Card (Urdu Translation FIRST, English SECOND, Reference inside) */}
                   {step.arabic ? (
-                    <div className="rounded-2xl p-4 sm:p-5 bg-slate-50 border-2 border-emerald-300 space-y-3">
+                    <div className="rounded-2xl p-5 sm:p-6 bg-slate-50 border-2 border-emerald-300 space-y-3.5">
                       <p
                         className="font-arabic text-2xl sm:text-3xl leading-[2.2] text-slate-900 text-right"
                         dir="rtl"
@@ -413,9 +519,9 @@ export default function PracticeHub() {
                       </p>
 
                       {step.translationUr && (
-                        <div className="rounded-xl bg-emerald-50/90 border border-emerald-200 p-3.5">
+                        <div className="rounded-xl bg-emerald-50/90 border border-emerald-200 p-4">
                           <p
-                            className="font-nastaliq text-base sm:text-lg text-slate-900 text-right leading-[2.15]"
+                            className="font-nastaliq text-lg sm:text-xl text-slate-900 text-right leading-[2.25]"
                             dir="rtl"
                             lang="ur"
                           >
@@ -425,14 +531,14 @@ export default function PracticeHub() {
                       )}
 
                       {(step.transliteration || step.translationEn) && (
-                        <div className="rounded-xl bg-white border border-slate-200 p-3.5 space-y-1">
+                        <div className="rounded-xl bg-white border border-slate-200 p-4 space-y-1.5">
                           {step.transliteration && (
-                            <p className="text-xs sm:text-sm font-extrabold text-emerald-900 tracking-wide">
+                            <p className="text-sm font-extrabold text-emerald-900 tracking-wide">
                               {step.transliteration}
                             </p>
                           )}
                           {step.translationEn && (
-                            <p className="text-xs sm:text-sm font-semibold text-slate-700 italic leading-relaxed">
+                            <p className="text-sm font-semibold text-slate-700 italic leading-relaxed">
                               &ldquo;{step.translationEn}&rdquo;
                             </p>
                           )}
@@ -440,11 +546,11 @@ export default function PracticeHub() {
                       )}
 
                       {step.reference && (
-                        <div className="pt-2 border-t border-slate-200 flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-black text-emerald-800 uppercase tracking-wide inline-flex items-center gap-1.5">
-                            <BookOpen size={13} /> Reference
+                        <div className="pt-2 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-black text-emerald-800 uppercase tracking-wide inline-flex items-center gap-1.5">
+                            <BookOpen size={14} /> Reference · حوالہ
                           </span>
-                          <span className="text-xs font-bold text-slate-600 text-right">
+                          <span className="text-xs sm:text-sm font-bold text-slate-600 text-right">
                             {step.reference}
                           </span>
                         </div>
@@ -452,11 +558,11 @@ export default function PracticeHub() {
                     </div>
                   ) : (
                     step.reference && (
-                      <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-black text-emerald-800 uppercase tracking-wide inline-flex items-center gap-1.5">
-                          <BookOpen size={13} /> Reference
+                      <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-black text-emerald-800 uppercase tracking-wide inline-flex items-center gap-1.5">
+                          <BookOpen size={14} /> Reference · حوالہ
                         </span>
-                        <span className="text-xs font-bold text-slate-600 text-right">
+                        <span className="text-xs sm:text-sm font-bold text-slate-600 text-right">
                           {step.reference}
                         </span>
                       </div>
@@ -467,22 +573,24 @@ export default function PracticeHub() {
             })}
           </section>
 
-          {/* Interactive Quick-Reference Checklist (localStorage persisted) */}
-          <section className="bg-white rounded-3xl p-6 border-4 border-emerald-300 shadow-[0_7px_0_rgba(16,185,129,0.16)]">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <div className="flex items-center gap-2.5">
-                <ListChecks size={22} className="text-emerald-700" />
+          {/* Interactive Quick-Reference Checklist — BIGGER & URDU + ENGLISH */}
+          <section className="bg-white rounded-3xl p-6 sm:p-8 border-4 border-emerald-300 shadow-[0_7px_0_rgba(16,185,129,0.16)] space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-11 h-11 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                  <ListChecks size={24} />
+                </div>
                 <div>
-                  <h2 className="text-xl font-black text-slate-900">
+                  <h2 className="text-xl sm:text-2xl font-black text-slate-900">
                     Quick-Reference Practice Checklist
                   </h2>
-                  <p className="text-xs font-bold text-slate-500">
-                    Saved automatically on this device
+                  <p className="font-nastaliq text-base sm:text-lg text-emerald-900" lang="ur">
+                    فوری مشق کی چیک لسٹ (اس ڈیوائس پر خودکار محفوظ)
                   </p>
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 text-xs font-black tabular-nums">
+                <span className="px-4 py-1.5 rounded-full bg-emerald-100 text-emerald-900 text-xs sm:text-sm font-black tabular-nums">
                   {doneCount} / {totalChecklist} ({pct}%)
                 </span>
                 {doneCount > 0 && (
@@ -497,38 +605,56 @@ export default function PracticeHub() {
               </div>
             </div>
 
-            <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden mb-4">
+            <div className="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
               <div
                 className="h-full bg-emerald-500 transition-all duration-300 rounded-full"
                 style={{ width: `${pct}%` }}
               />
             </div>
 
-            <ul className="space-y-2.5">
+            <ul className="space-y-3">
               {activeGuide.checklist.map((item, idx) => {
                 const isDone = checked.includes(idx);
+                const itemUr = urData?.checklistUr?.[idx];
                 return (
                   <li key={idx}>
                     <button
                       type="button"
                       onClick={() => toggleCheck(activeGuide.id, idx)}
-                      className={`w-full flex items-center gap-3 p-3.5 rounded-2xl border-2 text-left transition-all cursor-pointer ${
+                      className={`w-full flex items-center gap-4 p-4 sm:p-5 rounded-2xl border-2 text-left transition-all cursor-pointer ${
                         isDone
-                          ? 'bg-emerald-50 border-emerald-400 text-emerald-950'
-                          : 'bg-slate-50 border-slate-200 text-slate-800 hover:bg-emerald-50/40'
+                          ? 'bg-emerald-50 border-emerald-500 text-emerald-950'
+                          : 'bg-slate-50 border-slate-200 text-slate-900 hover:bg-emerald-50/40'
                       }`}
                     >
                       <CheckCircle2
-                        size={20}
+                        size={26}
                         className={
                           isDone
                             ? 'text-emerald-600 fill-emerald-100 shrink-0'
                             : 'text-slate-300 shrink-0'
                         }
                       />
-                      <span className={`text-sm font-bold ${isDone ? 'line-through opacity-80' : ''}`}>
-                        {item}
-                      </span>
+                      <div className="flex-1 space-y-1">
+                        {itemUr && (
+                          <p
+                            className={`font-nastaliq text-lg sm:text-xl text-right leading-[2.1] ${
+                              isDone ? 'line-through opacity-75' : ''
+                            }`}
+                            dir="rtl"
+                            lang="ur"
+                          >
+                            {itemUr}
+                          </p>
+                        )}
+                        <p
+                          className={`text-sm sm:text-base font-bold ${
+                            isDone ? 'line-through opacity-75' : ''
+                          }`}
+                        >
+                          {item}
+                        </p>
+                      </div>
                     </button>
                   </li>
                 );
@@ -536,100 +662,219 @@ export default function PracticeHub() {
             </ul>
           </section>
 
-          {/* Common Mistakes + Conditions / Invalidators */}
-          <div className="grid md:grid-cols-2 gap-5">
-            <section className="bg-white rounded-3xl p-6 border-4 border-rose-200 shadow-[0_6px_0_rgba(244,63,94,0.12)]">
-              <div className="flex items-center gap-2 mb-3">
-                <AlertTriangle size={20} className="text-rose-600" />
-                <h2 className="text-lg font-black text-slate-900">Common Mistakes to Avoid</h2>
-              </div>
-              <ul className="space-y-2.5 text-sm font-semibold text-slate-700 leading-relaxed">
-                {activeGuide.commonMistakes.map((m, i) => (
-                  <li key={i} className="flex items-start gap-2">
-                    <span className="text-rose-500 font-black mt-0.5">•</span>
-                    <span>{m}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-
-            <section className="bg-white rounded-3xl p-6 border-4 border-amber-200 shadow-[0_6px_0_rgba(245,158,11,0.14)] space-y-4">
-              <div>
-                <div className="flex items-center gap-2 mb-2">
-                  <ShieldAlert size={20} className="text-amber-600" />
-                  <h2 className="text-lg font-black text-slate-900">Conditions &amp; Invalidators</h2>
+          {/* Common Mistakes to Avoid — FULL-WIDTH BIGGER URDU + ENGLISH BOX */}
+          <section className="bg-white rounded-3xl p-6 sm:p-8 border-4 border-rose-200 shadow-[0_7px_0_rgba(244,63,94,0.14)] space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-11 h-11 rounded-2xl bg-rose-600 text-white flex items-center justify-center shrink-0">
+                  <AlertTriangle size={24} />
                 </div>
-                <p className="text-[11px] font-black uppercase text-emerald-800 mb-1.5">
-                  Key Conditions
-                </p>
-                <ul className="space-y-1.5 text-xs sm:text-sm font-semibold text-slate-700">
-                  {activeGuide.conditions.map((c, i) => (
-                    <li key={i} className="flex items-start gap-2">
-                      <span className="text-emerald-600 font-black">✓</span>
-                      <span>{c}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <div className="pt-2 border-t border-slate-100">
-                <p className="text-[11px] font-black uppercase text-rose-700 mb-1.5">
-                  What Invalidates It
-                </p>
-                <ul className="space-y-1.5 text-xs sm:text-sm font-semibold text-slate-700">
-                  {activeGuide.invalidators.map((inv, i) => (
-                    <li key={i} className="flex items-start gap-2">
-                      <span className="text-rose-500 font-black">✕</span>
-                      <span>{inv}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </section>
-          </div>
-
-          {/* Respectful 4-School Fiqh Differences */}
-          <section className="bg-white rounded-3xl p-6 border-4 border-indigo-200 shadow-[0_7px_0_rgba(99,102,241,0.14)]">
-            <div className="flex items-center gap-2.5 mb-3">
-              <Scale size={21} className="text-indigo-700" />
-              <div>
-                <h2 className="text-xl font-black text-slate-900">
-                  Respectful 4-School Fiqh Differences
+                <h2 className="text-xl sm:text-2xl font-black text-slate-900">
+                  Common Mistakes to Avoid
                 </h2>
-                <p className="text-xs font-bold text-slate-500">
-                  All four classical Sunni schools are valid paths rooted in Prophetic Sunnah.
-                </p>
+              </div>
+              <span className="font-nastaliq text-lg sm:text-xl text-rose-900 bg-rose-50 px-4 py-1.5 rounded-2xl border border-rose-200" lang="ur">
+                عام غلطیاں جن سے بچنا ضروری ہے
+              </span>
+            </div>
+
+            <ul className="space-y-3.5">
+              {activeGuide.commonMistakes.map((m, i) => {
+                const mUr = urData?.commonMistakesUr?.[i];
+                return (
+                  <li
+                    key={i}
+                    className="rounded-2xl bg-rose-50/75 border-2 border-rose-200 p-4 sm:p-5 space-y-2"
+                  >
+                    {mUr && (
+                      <p
+                        className="font-nastaliq text-lg sm:text-xl text-slate-900 text-right leading-[2.25]"
+                        dir="rtl"
+                        lang="ur"
+                      >
+                        • {mUr}
+                      </p>
+                    )}
+                    <p className="text-sm sm:text-base font-semibold text-slate-700 leading-relaxed flex items-start gap-2">
+                      <span className="text-rose-600 font-black mt-0.5 shrink-0">•</span>
+                      <span>{m}</span>
+                    </p>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+
+          {/* Conditions & Invalidators — FULL-WIDTH BIGGER URDU + ENGLISH BOX */}
+          <section className="bg-white rounded-3xl p-6 sm:p-8 border-4 border-amber-200 shadow-[0_7px_0_rgba(245,158,11,0.16)] space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-11 h-11 rounded-2xl bg-amber-500 text-white flex items-center justify-center shrink-0">
+                  <ShieldAlert size={24} />
+                </div>
+                <h2 className="text-xl sm:text-2xl font-black text-slate-900">
+                  Conditions &amp; Invalidators
+                </h2>
+              </div>
+              <span className="font-nastaliq text-lg sm:text-xl text-amber-950 bg-amber-50 px-4 py-1.5 rounded-2xl border border-amber-200" lang="ur">
+                اہم شرائط اور مفسدات (توڑنے والی چیزیں)
+              </span>
+            </div>
+
+            <div className="grid lg:grid-cols-2 gap-5">
+              {/* Conditions Column */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between bg-emerald-50 px-4 py-2 rounded-xl border border-emerald-200">
+                  <span className="text-xs font-black uppercase text-emerald-900">
+                    Key Conditions
+                  </span>
+                  <span className="font-nastaliq text-base text-emerald-900" lang="ur">اہم شرائط</span>
+                </div>
+                <ul className="space-y-3">
+                  {activeGuide.conditions.map((c, i) => {
+                    const cUr = urData?.conditionsUr?.[i];
+                    return (
+                      <li
+                        key={i}
+                        className="rounded-2xl bg-emerald-50/70 border-2 border-emerald-200 p-4 space-y-2"
+                      >
+                        {cUr && (
+                          <p
+                            className="font-nastaliq text-lg text-slate-900 text-right leading-[2.2]"
+                            dir="rtl"
+                            lang="ur"
+                          >
+                            ✓ {cUr}
+                          </p>
+                        )}
+                        <p className="text-sm sm:text-base font-semibold text-slate-700 leading-relaxed flex items-start gap-2">
+                          <span className="text-emerald-600 font-black shrink-0">✓</span>
+                          <span>{c}</span>
+                        </p>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+
+              {/* Invalidators Column */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between bg-rose-50 px-4 py-2 rounded-xl border border-rose-200">
+                  <span className="text-xs font-black uppercase text-rose-800">
+                    What Invalidates It
+                  </span>
+                  <span className="font-nastaliq text-base text-rose-900" lang="ur">توڑنے والی چیزیں</span>
+                </div>
+                <ul className="space-y-3">
+                  {activeGuide.invalidators.map((inv, i) => {
+                    const invUr = urData?.invalidatorsUr?.[i];
+                    return (
+                      <li
+                        key={i}
+                        className="rounded-2xl bg-rose-50/70 border-2 border-rose-200 p-4 space-y-2"
+                      >
+                        {invUr && (
+                          <p
+                            className="font-nastaliq text-lg text-slate-900 text-right leading-[2.2]"
+                            dir="rtl"
+                            lang="ur"
+                          >
+                            ✕ {invUr}
+                          </p>
+                        )}
+                        <p className="text-sm sm:text-base font-semibold text-slate-700 leading-relaxed flex items-start gap-2">
+                          <span className="text-rose-600 font-black shrink-0">✕</span>
+                          <span>{inv}</span>
+                        </p>
+                      </li>
+                    );
+                  })}
+                </ul>
               </div>
             </div>
-            <div className="grid sm:grid-cols-2 gap-3.5">
+          </section>
+
+          {/* Respectful 4-School Fiqh Differences — BIGGER READABLE URDU + ENGLISH BOXES */}
+          <section className="bg-white rounded-3xl p-6 sm:p-8 border-4 border-indigo-200 shadow-[0_7px_0_rgba(99,102,241,0.16)] space-y-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-11 h-11 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                  <Scale size={24} />
+                </div>
+                <div>
+                  <h2 className="text-xl sm:text-2xl font-black text-slate-900">
+                    Respectful 4-School Fiqh Differences
+                  </h2>
+                  <p className="text-xs sm:text-sm font-bold text-slate-500">
+                    All four classical Sunni schools are valid paths rooted in Prophetic Sunnah.
+                  </p>
+                </div>
+              </div>
+              <span className="font-nastaliq text-lg sm:text-xl text-indigo-950 bg-indigo-50 px-4 py-1.5 rounded-2xl border border-indigo-200" lang="ur">
+                چاروں فقہی مذاہب کا باادب تقابل
+              </span>
+            </div>
+
+            <div className="grid md:grid-cols-2 gap-4 sm:gap-5">
               {(
                 [
                   {
                     label: 'Hanafi',
+                    labelUr: 'فقہ حنفی',
                     text: activeGuide.fiqhDifferences.hanafi,
-                    cls: 'bg-sky-50 border-sky-200',
+                    textUr: urData?.fiqhDifferencesUr.hanafi,
+                    cls: 'bg-sky-50/85 border-sky-300',
+                    badgeCls: 'bg-sky-600 text-white',
                   },
                   {
                     label: 'Maliki',
+                    labelUr: 'فقہ مالکی',
                     text: activeGuide.fiqhDifferences.maliki,
-                    cls: 'bg-amber-50 border-amber-200',
+                    textUr: urData?.fiqhDifferencesUr.maliki,
+                    cls: 'bg-amber-50/85 border-amber-300',
+                    badgeCls: 'bg-amber-600 text-white',
                   },
                   {
                     label: 'Shafi‘i',
+                    labelUr: 'فقہ شافعی',
                     text: activeGuide.fiqhDifferences.shafii,
-                    cls: 'bg-emerald-50 border-emerald-200',
+                    textUr: urData?.fiqhDifferencesUr.shafii,
+                    cls: 'bg-emerald-50/85 border-emerald-300',
+                    badgeCls: 'bg-emerald-600 text-white',
                   },
                   {
                     label: 'Hanbali',
+                    labelUr: 'فقہ حنبلی',
                     text: activeGuide.fiqhDifferences.hanbali,
-                    cls: 'bg-purple-50 border-purple-200',
+                    textUr: urData?.fiqhDifferencesUr.hanbali,
+                    cls: 'bg-purple-50/85 border-purple-300',
+                    badgeCls: 'bg-purple-600 text-white',
                   },
                 ] as const
               ).map(s => (
-                <div key={s.label} className={`rounded-2xl p-4 border-2 ${s.cls}`}>
-                  <h3 className="text-sm font-black uppercase tracking-wide text-slate-900 mb-1">
-                    {s.label}
-                  </h3>
-                  <p className="text-xs sm:text-sm font-semibold text-slate-700 leading-relaxed">
+                <div key={s.label} className={`rounded-2xl p-5 sm:p-6 border-2 space-y-3 ${s.cls}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={`px-3 py-1 rounded-full text-xs font-black uppercase tracking-wide ${s.badgeCls}`}>
+                      {s.label}
+                    </span>
+                    <span className="font-nastaliq text-xl font-bold text-slate-900" lang="ur">
+                      {s.labelUr}
+                    </span>
+                  </div>
+
+                  {s.textUr && (
+                    <div className="rounded-xl bg-white/90 border border-slate-200 p-4">
+                      <p
+                        className="font-nastaliq text-lg sm:text-xl text-slate-900 text-right leading-[2.25]"
+                        dir="rtl"
+                        lang="ur"
+                      >
+                        {s.textUr}
+                      </p>
+                    </div>
+                  )}
+
+                  <p className="text-sm sm:text-base font-semibold text-slate-800 leading-relaxed">
                     {s.text}
                   </p>
                 </div>
@@ -638,24 +883,29 @@ export default function PracticeHub() {
           </section>
 
           {/* References */}
-          <section className="bg-white rounded-3xl p-6 border-4 border-white shadow-sm">
-            <div className="flex items-center gap-2 mb-3">
-              <BookOpen size={18} className="text-emerald-700" />
-              <h2 className="text-lg font-black text-slate-900">Authentic References</h2>
+          <section className="bg-white rounded-3xl p-6 sm:p-7 border-4 border-white shadow-sm space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <BookOpen size={20} className="text-emerald-700" />
+                <h2 className="text-lg sm:text-xl font-black text-slate-900">Authentic References</h2>
+              </div>
+              <span className="font-nastaliq text-lg text-emerald-900" lang="ur">مستند احادیث و قرآنی حوالے</span>
             </div>
-            <ul className="space-y-1.5 text-xs sm:text-sm font-semibold text-slate-700">
+            <ul className="grid sm:grid-cols-2 gap-2.5 text-xs sm:text-sm font-semibold text-slate-700">
               {activeGuide.references.map((r, i) => (
-                <li key={i}>• {r}</li>
+                <li key={i} className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5">
+                  • {r}
+                </li>
               ))}
             </ul>
           </section>
 
           {/* Scholar Reminder */}
-          <div className="bg-white/95 rounded-2xl p-4 sm:p-5 border-2 border-amber-300 text-slate-800 flex items-start gap-3 shadow-sm">
-            <Info size={20} className="text-amber-600 shrink-0 mt-0.5" />
-            <div className="space-y-1.5 flex-1">
+          <div className="bg-white/95 rounded-2xl p-5 sm:p-6 border-2 border-amber-300 text-slate-800 flex items-start gap-3 shadow-sm">
+            <Info size={22} className="text-amber-600 shrink-0 mt-1" />
+            <div className="space-y-2 flex-1">
               <p
-                className="font-nastaliq text-sm sm:text-base text-slate-800 text-right leading-[2]"
+                className="font-nastaliq text-base sm:text-lg text-slate-900 text-right leading-[2.2]"
                 dir="rtl"
                 lang="ur"
               >
@@ -676,9 +926,9 @@ export default function PracticeHub() {
                 className="flex items-center gap-3 p-4 rounded-2xl bg-white border-4 border-white shadow-[0_6px_0_rgba(0,0,0,0.1)] hover:-translate-y-0.5 transition-all text-left cursor-pointer"
               >
                 <ChevronLeft size={22} className="text-emerald-700 shrink-0" />
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <span className="text-[10px] font-black uppercase text-slate-500 block">
-                    Previous Guide
+                    Previous Guide · پچھلی رہنمائی
                   </span>
                   <span className="text-sm font-black text-slate-900 truncate block">
                     {prevGuide.title}
@@ -695,9 +945,9 @@ export default function PracticeHub() {
                 onClick={() => openGuide(nextGuide.id)}
                 className="flex items-center justify-end gap-3 p-4 rounded-2xl bg-white border-4 border-white shadow-[0_6px_0_rgba(0,0,0,0.1)] hover:-translate-y-0.5 transition-all text-right cursor-pointer"
               >
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <span className="text-[10px] font-black uppercase text-slate-500 block">
-                    Next Guide
+                    Next Guide · اگلی رہنمائی
                   </span>
                   <span className="text-sm font-black text-slate-900 truncate block">
                     {nextGuide.title}
@@ -724,6 +974,7 @@ export default function PracticeHub() {
           >
             <ArrowLeft size={16} />
             <span>Home</span>
+            <span className="font-nastaliq text-sm text-slate-600" lang="ur">ہوم</span>
           </Link>
 
           <span className="px-4 py-2 rounded-full bg-white/90 border-2 border-white text-xs font-black text-emerald-900 shadow-sm tabular-nums">
@@ -737,11 +988,11 @@ export default function PracticeHub() {
             <ListChecks size={14} /> Step-by-Step Authentic Worship Guides
           </span>
           <h1 className="text-3xl sm:text-5xl font-black tracking-tight mb-2">Practice</h1>
-          <p className="font-nastaliq text-xl sm:text-2xl text-yellow-200 text-right mb-3" lang="ur">
+          <p className="font-nastaliq text-2xl sm:text-3xl text-yellow-200 text-right mb-3" dir="rtl" lang="ur">
             وضو، غسل، تیمم، نماز (رفع الیدین و نوافل سمیت)، جمعہ، عیدین، جنازہ، روزہ، زکوٰۃ اور حج و عمرہ
           </p>
           <p className="text-sm sm:text-base font-semibold text-emerald-50 max-w-3xl leading-relaxed">
-            Complete Hadith-referenced walkthroughs with clear visual illustrations, Urdu-first and English two-box instructions, Arabic recitations, daily Rak’ah &amp; Nafal timings, 4-school fiqh differences, and saved checklists.
+            Complete Hadith-referenced walkthroughs with clear illustrations, Urdu-first and English two-box instructions, Arabic recitations, daily Rak’ah &amp; Nafal timings, bilingual 4-school fiqh differences, mistakes, conditions, and saved checklists.
           </p>
         </div>
 
@@ -801,6 +1052,9 @@ export default function PracticeHub() {
         {filteredGuides.length === 0 ? (
           <div className="bg-white/95 rounded-3xl p-10 text-center border-4 border-white shadow-sm">
             <p className="text-lg font-black text-slate-800 mb-2">No guides matched your search.</p>
+            <p className="font-nastaliq text-lg text-slate-600 mb-4" lang="ur">
+              کوئی رہنمائی نہیں ملی، براہِ کرم فلٹر صاف کریں۔
+            </p>
             <button
               type="button"
               onClick={() => {
@@ -840,7 +1094,8 @@ export default function PracticeHub() {
                         {guide.title}
                       </h2>
                       <p
-                        className="font-nastaliq text-lg text-slate-700 text-right mt-0.5"
+                        className="font-nastaliq text-lg text-slate-800 text-right mt-0.5 leading-[1.9]"
+                        dir="rtl"
                         lang="ur"
                       >
                         {guide.titleUr}
@@ -850,7 +1105,7 @@ export default function PracticeHub() {
                     <PracticeStepDiagram diagramKey={guide.diagramKey} compact />
 
                     <p
-                      className="font-nastaliq text-sm text-emerald-950 text-right leading-[2] line-clamp-2"
+                      className="font-nastaliq text-base text-emerald-950 text-right leading-[2.05] line-clamp-2"
                       dir="rtl"
                       lang="ur"
                     >
@@ -871,6 +1126,7 @@ export default function PracticeHub() {
                       className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full ${guide.accentColor} text-white text-xs font-black cursor-pointer hover:opacity-95 transition-opacity`}
                     >
                       <span>Open Guide</span>
+                      <span className="font-nastaliq text-xs" lang="ur">کھولیں</span>
                       <ChevronRight size={14} />
                     </button>
                   </div>
@@ -881,11 +1137,16 @@ export default function PracticeHub() {
         )}
 
         {/* Scholar Consultation Footer */}
-        <div className="mt-8 bg-white/95 rounded-2xl p-4 sm:p-5 border-2 border-amber-300 text-slate-800 flex items-start gap-3 shadow-sm">
-          <Info size={20} className="text-amber-600 shrink-0 mt-0.5" />
-          <p className="text-xs sm:text-sm font-bold leading-relaxed">
-            Every guide respects all four Sunni schools of jurisprudence (Hanafi, Maliki, Shafi‘i, and Hanbali). For personal questions on illness, travel, missed worship, or Zakat assets, consult a qualified local scholar.
-          </p>
+        <div className="mt-8 bg-white/95 rounded-2xl p-5 border-2 border-amber-300 text-slate-800 flex items-start gap-3 shadow-sm">
+          <Info size={20} className="text-amber-600 shrink-0 mt-1" />
+          <div className="space-y-1.5 flex-1">
+            <p className="font-nastaliq text-base text-slate-900 text-right leading-[2]" dir="rtl" lang="ur">
+              ہر رہنمائی چاروں فقہی مذاہب (حنفی، مالکی، شافعی اور حنبلی) کے احترام کے ساتھ تیار کی گئی ہے۔ ذاتی عذر، سفر یا زکوٰۃ کے مسائل کے لیے مستند مقامی عالم سے رجوع فرمائیں۔
+            </p>
+            <p className="text-xs sm:text-sm font-bold leading-relaxed text-slate-700">
+              Every guide respects all four Sunni schools of jurisprudence (Hanafi, Maliki, Shafi‘i, and Hanbali). For personal questions on illness, travel, missed worship, or Zakat assets, consult a qualified local scholar.
+            </p>
+          </div>
         </div>
       </div>
     </div>
