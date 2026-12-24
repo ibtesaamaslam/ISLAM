@@ -1,4 +1,18 @@
 import React from 'react';
+import {
+  ArrowRight,
+  BookOpen,
+  Calendar,
+  Compass,
+  Droplets,
+  HandHeart,
+  Heart,
+  Moon,
+  Scale,
+  ShieldCheck,
+  Sun,
+  Users,
+} from 'lucide-react';
 
 export type PracticeDiagramKey =
   | 'wudu-overview'
@@ -7,311 +21,779 @@ export type PracticeDiagramKey =
   | 'wudu-arms'
   | 'wudu-head'
   | 'wudu-feet'
+  | 'wudu-khuffain'
   | 'ghusl-flow'
   | 'tayammum-flow'
+  | 'taharah-flow'
   | 'salah-qiyam'
+  | 'salah-rafal'
   | 'salah-ruku'
   | 'salah-sujood'
   | 'salah-qadah'
   | 'salah-salam'
+  | 'adhan-flow'
+  | 'nafl-times'
+  | 'traveler-flow'
+  | 'sahw-flow'
+  | 'congregation-flow'
   | 'jumuah-flow'
   | 'eid-takbeer'
+  | 'special-prayer-flow'
   | 'janazah-standing'
   | 'fasting-day'
+  | 'voluntary-fasts'
+  | 'itikaf-flow'
   | 'zakat-calc'
   | 'hajj-tawaf'
-  | 'hajj-sai';
+  | 'hajj-sai'
+  | 'qurbani-flow'
+  | 'daily-adhkar'
+  | 'daily-duas'
+  | 'halal-food'
+  | 'conduct-adab'
+  | 'family-nikah'
+  | 'trade-finance'
+  | 'shahada-flow'
+  | 'calendar-tools';
 
 interface PracticeStepDiagramProps {
   diagramKey: PracticeDiagramKey;
   compact?: boolean;
 }
 
-export const PracticeStepDiagram: React.FC<PracticeStepDiagramProps> = ({ diagramKey, compact = false }) => {
-  const heightClass = compact ? 'h-24' : 'h-32 sm:h-36';
+const IMAGE_CONTAINER_CLASS =
+  'w-full rounded-2xl bg-[#F0F9FF] border-2 border-sky-200/80 overflow-hidden shadow-sm';
 
+/** Clean horizontal step flow bar rendered with sharp HTML/CSS rather than cramped SVG text. */
+function SequenceStrip({
+  icon: Icon,
+  accent,
+  titleEn,
+  titleUr,
+  steps,
+  compact,
+}: {
+  icon: React.ComponentType<{ size?: number; className?: string }>;
+  accent: string;
+  titleEn: string;
+  titleUr: string;
+  steps: Array<{ label: string; sub?: string }>;
+  compact?: boolean;
+}) {
   return (
-    <div className={`w-full ${heightClass} rounded-2xl bg-sky-50 border-2 border-sky-100 flex items-center justify-center p-2 overflow-hidden`}>
-      {diagramKey === 'wudu-overview' && (
-        <svg viewBox="0 0 280 90" className="w-full h-full" aria-label="Wudu sequence diagram">
-          {[
-            { x: 18, label: 'Hands' },
-            { x: 64, label: 'Mouth' },
-            { x: 110, label: 'Face' },
-            { x: 156, label: 'Arms' },
-            { x: 202, label: 'Head' },
-            { x: 248, label: 'Feet' },
-          ].map((item, i) => (
-            <g key={item.label}>
-              <circle cx={item.x + 8} cy={38} r={16} fill="#0ea5e9" opacity={0.18 + i * 0.08} stroke="#0284c7" strokeWidth="2" />
-              <text x={item.x + 8} y={42} textAnchor="middle" fontSize="11" fontWeight="800" fill="#0369a1">{i + 1}</text>
-              <text x={item.x + 8} y={70} textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#0f172a">{item.label}</text>
-              {i < 5 && <path d={`M ${item.x + 25} 38 L ${item.x + 36} 38`} stroke="#0284c7" strokeWidth="2" markerEnd="url(#arrowSky)" />}
-            </g>
-          ))}
-          <defs>
-            <marker id="arrowSky" markerWidth="6" markerHeight="6" refX="4" refY="3" orient="auto">
-              <path d="M0,0 L6,3 L0,6 Z" fill="#0284c7" />
-            </marker>
-          </defs>
-        </svg>
+    <div
+      className={`w-full rounded-2xl bg-sky-50/90 border-2 border-sky-200/80 ${
+        compact ? 'p-3' : 'p-4 sm:p-5'
+      }`}
+    >
+      {!compact && (
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <span className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-slate-800">
+            <span className={`w-6 h-6 rounded-lg ${accent} text-white flex items-center justify-center`}>
+              <Icon size={13} />
+            </span>
+            {titleEn}
+          </span>
+          <span className="font-nastaliq text-base text-slate-700" lang="ur">
+            {titleUr}
+          </span>
+        </div>
       )}
-
-      {diagramKey === 'wudu-hands' && (
-        <svg viewBox="0 0 180 90" className="w-full h-full" aria-label="Washing hands with water">
-          <path d="M90 12 C90 12 78 28 78 36 a12 12 0 0 0 24 0 C102 28 90 12 90 12Z" fill="#38bdf8" stroke="#0284c7" strokeWidth="2" />
-          <rect x="44" y="54" width="38" height="22" rx="11" fill="#fde68a" stroke="#b45309" strokeWidth="2" />
-          <rect x="98" y="54" width="38" height="22" rx="11" fill="#fde68a" stroke="#b45309" strokeWidth="2" />
-          <path d="M74 60 L106 60 M74 68 L106 68" stroke="#0284c7" strokeWidth="2" strokeDasharray="3 2" />
-          <text x="90" y="86" textAnchor="middle" fontSize="9" fontWeight="800" fill="#0369a1">Wash hands &amp; between fingers (×3)</text>
-        </svg>
-      )}
-
-      {diagramKey === 'wudu-face' && (
-        <svg viewBox="0 0 180 90" className="w-full h-full" aria-label="Washing the full face">
-          <ellipse cx="90" cy="40" rx="22" ry="26" fill="#fef3c7" stroke="#0284c7" strokeWidth="2.5" strokeDasharray="4 2" />
-          <circle cx="82" cy="36" r="2.2" fill="#334155" />
-          <circle cx="98" cy="36" r="2.2" fill="#334155" />
-          <path d="M84 48 Q90 52 96 48" stroke="#334155" strokeWidth="2" fill="none" strokeLinecap="round" />
-          <path d="M56 26 L66 34 M124 26 L114 34" stroke="#0ea5e9" strokeWidth="2.5" strokeLinecap="round" />
-          <text x="90" y="82" textAnchor="middle" fontSize="9" fontWeight="800" fill="#0369a1">Hairline to chin · Ear to ear (×3)</text>
-        </svg>
-      )}
-
-      {diagramKey === 'wudu-arms' && (
-        <svg viewBox="0 0 200 90" className="w-full h-full" aria-label="Washing arms including elbows">
-          <rect x="28" y="34" width="128" height="20" rx="10" fill="#fef3c7" stroke="#b45309" strokeWidth="2" />
-          <rect x="28" y="34" width="128" height="20" rx="10" fill="#38bdf8" opacity="0.28" stroke="#0284c7" strokeWidth="2" strokeDasharray="4 2" />
-          <circle cx="152" cy="44" r="12" fill="#0ea5e9" opacity="0.28" stroke="#0284c7" strokeWidth="2" />
-          <path d="M40 24 L146 24" stroke="#0284c7" strokeWidth="2.5" markerEnd="url(#armArrow)" />
-          <text x="90" y="18" textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#0369a1">Fingertips</text>
-          <text x="152" y="72" textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#0369a1">Include Elbow</text>
-          <defs>
-            <marker id="armArrow" markerWidth="6" markerHeight="6" refX="4" refY="3" orient="auto">
-              <path d="M0,0 L6,3 L0,6 Z" fill="#0284c7" />
-            </marker>
-          </defs>
-        </svg>
-      )}
-
-      {diagramKey === 'wudu-head' && (
-        <svg viewBox="0 0 180 90" className="w-full h-full" aria-label="Wiping head and ears">
-          <circle cx="90" cy="46" r="22" fill="#fef3c7" stroke="#b45309" strokeWidth="2" />
-          <path d="M68 42 A22 22 0 0 1 112 42" fill="none" stroke="#0284c7" strokeWidth="5" strokeLinecap="round" />
-          <path d="M74 20 Q90 8 106 20" stroke="#0284c7" strokeWidth="2.2" fill="none" strokeLinecap="round" />
-          <circle cx="67" cy="48" r="5" fill="#bae6fd" stroke="#0284c7" strokeWidth="1.5" />
-          <circle cx="113" cy="48" r="5" fill="#bae6fd" stroke="#0284c7" strokeWidth="1.5" />
-          <text x="90" y="83" textAnchor="middle" fontSize="9" fontWeight="800" fill="#0369a1">Wipe head front-to-back &amp; ears (×1)</text>
-        </svg>
-      )}
-
-      {diagramKey === 'wudu-feet' && (
-        <svg viewBox="0 0 200 90" className="w-full h-full" aria-label="Washing feet including ankles">
-          <path d="M48 26 L48 56 L92 56 Q98 56 98 63 Q98 69 90 69 L38 69 Q32 69 32 62 L32 26 Z" fill="#fef3c7" stroke="#0284c7" strokeWidth="2" />
-          <path d="M126 26 L126 56 L170 56 Q176 56 176 63 Q176 69 168 69 L116 69 Q110 69 110 62 L110 26 Z" fill="#fef3c7" stroke="#0284c7" strokeWidth="2" />
-          <circle cx="40" cy="48" r="5" fill="#38bdf8" opacity="0.6" stroke="#0284c7" strokeWidth="1.5" />
-          <circle cx="118" cy="48" r="5" fill="#38bdf8" opacity="0.6" stroke="#0284c7" strokeWidth="1.5" />
-          <text x="100" y="84" textAnchor="middle" fontSize="9" fontWeight="800" fill="#0369a1">Right then Left · Include Ankles (×3)</text>
-        </svg>
-      )}
-
-      {diagramKey === 'ghusl-flow' && (
-        <svg viewBox="0 0 280 90" className="w-full h-full" aria-label="Ghusl complete purification flow">
-          {[
-            { x: 10, t: '1. Niyyah', s: 'Wash hands' },
-            { x: 78, t: '2. Cleanse', s: 'Impurity' },
-            { x: 146, t: '3. Wudu', s: 'Full ablution' },
-            { x: 214, t: '4. Whole Body', s: 'Head → R → L' },
-          ].map((box, i) => (
-            <g key={box.t}>
-              <rect x={box.x} y={20} width={58} height={46} rx="10" fill="#e0f2fe" stroke="#0284c7" strokeWidth="2" />
-              <text x={box.x + 29} y={39} textAnchor="middle" fontSize="8.2" fontWeight="800" fill="#0c4a6e">{box.t}</text>
-              <text x={box.x + 29} y={53} textAnchor="middle" fontSize="7.6" fontWeight="600" fill="#0369a1">{box.s}</text>
-              {i < 3 && <path d={`M ${box.x + 59} 43 L ${box.x + 67} 43`} stroke="#0284c7" strokeWidth="2" />}
-            </g>
-          ))}
-          <text x="140" y="82" textAnchor="middle" fontSize="8.8" fontWeight="800" fill="#0369a1">Water must reach every hair, mouth &amp; nose</text>
-        </svg>
-      )}
-
-      {diagramKey === 'tayammum-flow' && (
-        <svg viewBox="0 0 260 90" className="w-full h-full" aria-label="Tayammum dry ablution diagram">
-          <rect x="14" y="20" width="66" height="46" rx="10" fill="#fef3c7" stroke="#d97706" strokeWidth="2" />
-          <text x="47" y="40" textAnchor="middle" fontSize="9" fontWeight="800" fill="#92400e">1. Strike</text>
-          <text x="47" y="54" textAnchor="middle" fontSize="8" fontWeight="600" fill="#b45309">Clean earth</text>
-          <path d="M82 43 L96 43" stroke="#d97706" strokeWidth="2.5" />
-          <rect x="98" y="20" width="66" height="46" rx="10" fill="#fef3c7" stroke="#d97706" strokeWidth="2" />
-          <text x="131" y="40" textAnchor="middle" fontSize="9" fontWeight="800" fill="#92400e">2. Wipe</text>
-          <text x="131" y="54" textAnchor="middle" fontSize="8" fontWeight="600" fill="#b45309">Full Face</text>
-          <path d="M166 43 L180 43" stroke="#d97706" strokeWidth="2.5" />
-          <rect x="182" y="20" width="66" height="46" rx="10" fill="#fef3c7" stroke="#d97706" strokeWidth="2" />
-          <text x="215" y="40" textAnchor="middle" fontSize="9" fontWeight="800" fill="#92400e">3. Wipe</text>
-          <text x="215" y="54" textAnchor="middle" fontSize="8" fontWeight="600" fill="#b45309">Hands/Wrists</text>
-          <text x="130" y="82" textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#92400e">Used only when water is unavailable or harmful</text>
-        </svg>
-      )}
-
-      {diagramKey === 'salah-qiyam' && (
-        <svg viewBox="0 0 160 90" className="w-full h-full" aria-label="Qiyam standing posture">
-          <circle cx="80" cy="18" r="9" fill="#059669" />
-          <path d="M80 28 L80 56 M80 34 L68 44 L80 45 M80 34 L92 44 L80 45 M80 56 L72 78 M80 56 L88 78" stroke="#059669" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-          <text x="80" y="88" textAnchor="middle" fontSize="9" fontWeight="800" fill="#065f46">Qiyam (Standing calmly)</text>
-        </svg>
-      )}
-
-      {diagramKey === 'salah-ruku' && (
-        <svg viewBox="0 0 180 90" className="w-full h-full" aria-label="Ruku bowing posture">
-          <circle cx="62" cy="34" r="8.5" fill="#059669" />
-          <path d="M70 36 L112 36 L112 74 M90 36 L104 54 L112 56" stroke="#059669" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-          <path d="M112 36 L118 74" stroke="#047857" strokeWidth="4" strokeLinecap="round" />
-          <line x1="48" y1="76" x2="140" y2="76" stroke="#94a3b8" strokeWidth="2" />
-          <text x="90" y="87" textAnchor="middle" fontSize="9" fontWeight="800" fill="#065f46">Ruku (Level flat back, hands on knees)</text>
-        </svg>
-      )}
-
-      {diagramKey === 'salah-sujood' && (
-        <svg viewBox="0 0 180 90" className="w-full h-full" aria-label="Sujood prostration posture">
-          <circle cx="54" cy="64" r="8" fill="#059669" />
-          <path d="M62 62 L92 44 L120 66 L136 66" stroke="#059669" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-          <path d="M60 68 L74 68" stroke="#047857" strokeWidth="4" strokeLinecap="round" />
-          <line x1="34" y1="72" x2="152" y2="72" stroke="#94a3b8" strokeWidth="2" />
-          <text x="90" y="85" textAnchor="middle" fontSize="9" fontWeight="800" fill="#065f46">Sujood (7 body bones touching floor)</text>
-        </svg>
-      )}
-
-      {diagramKey === 'salah-qadah' && (
-        <svg viewBox="0 0 180 90" className="w-full h-full" aria-label="Tashahhud sitting posture">
-          <circle cx="88" cy="24" r="8.5" fill="#059669" />
-          <path d="M88 34 L88 60 L64 68 L112 68" stroke="#059669" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-          <path d="M88 42 L106 56" stroke="#047857" strokeWidth="4" strokeLinecap="round" />
-          <line x1="40" y1="72" x2="140" y2="72" stroke="#94a3b8" strokeWidth="2" />
-          <text x="90" y="86" textAnchor="middle" fontSize="9" fontWeight="800" fill="#065f46">Qa&rsquo;dah (Sitting calmly for Tashahhud)</text>
-        </svg>
-      )}
-
-      {diagramKey === 'salah-salam' && (
-        <svg viewBox="0 0 200 90" className="w-full h-full" aria-label="Ending Salam right and left">
-          <circle cx="100" cy="40" r="16" fill="#d1fae5" stroke="#059669" strokeWidth="2.5" />
-          <path d="M76 40 L44 40" stroke="#059669" strokeWidth="3" markerEnd="url(#salamL)" />
-          <path d="M124 40 L156 40" stroke="#059669" strokeWidth="3" markerEnd="url(#salamR)" />
-          <text x="164" y="43" textAnchor="start" fontSize="9" fontWeight="800" fill="#065f46">1. Right</text>
-          <text x="36" y="43" textAnchor="end" fontSize="9" fontWeight="800" fill="#065f46">2. Left</text>
-          <text x="100" y="76" textAnchor="middle" fontSize="9" fontWeight="800" fill="#065f46">Assalamu Alaikum wa Rahmatullah</text>
-          <defs>
-            <marker id="salamR" markerWidth="6" markerHeight="6" refX="4" refY="3" orient="auto">
-              <path d="M0,0 L6,3 L0,6 Z" fill="#059669" />
-            </marker>
-            <marker id="salamL" markerWidth="6" markerHeight="6" refX="2" refY="3" orient="auto">
-              <path d="M6,0 L0,3 L6,6 Z" fill="#059669" />
-            </marker>
-          </defs>
-        </svg>
-      )}
-
-      {diagramKey === 'jumuah-flow' && (
-        <svg viewBox="0 0 280 90" className="w-full h-full" aria-label="Jumuah sequence diagram">
-          {[
-            { x: 12, label: 'Ghusl & Clean' },
-            { x: 80, label: 'Khutbah 1 & 2' },
-            { x: 148, label: '2 Fard (Aloud)' },
-            { x: 216, label: 'Sunnah & Dua' },
-          ].map((b, i) => (
-            <g key={b.label}>
-              <rect x={b.x} y={24} width={56} height={38} rx="10" fill="#ede9fe" stroke="#7c3aed" strokeWidth="2" />
-              <text x={b.x + 28} y={46} textAnchor="middle" fontSize="8" fontWeight="800" fill="#5b21b6">{b.label}</text>
-              {i < 3 && <path d={`M ${b.x + 57} 43 L ${b.x + 67} 43`} stroke="#7c3aed" strokeWidth="2" />}
-            </g>
-          ))}
-          <text x="140" y="80" textAnchor="middle" fontSize="8.8" fontWeight="800" fill="#5b21b6">Listen silently during both Khutbahs</text>
-        </svg>
-      )}
-
-      {diagramKey === 'eid-takbeer' && (
-        <svg viewBox="0 0 260 90" className="w-full h-full" aria-label="Eid extra Takbeers">
-          <rect x="16" y="18" width="106" height="46" rx="12" fill="#fef3c7" stroke="#d97706" strokeWidth="2" />
-          <text x="69" y="37" textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#92400e">Rak&rsquo;ah 1</text>
-          <text x="69" y="53" textAnchor="middle" fontSize="8" fontWeight="700" fill="#b45309">Extra Takbeers before Qira&rsquo;ah</text>
-          <rect x="138" y="18" width="106" height="46" rx="12" fill="#fef3c7" stroke="#d97706" strokeWidth="2" />
-          <text x="191" y="37" textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#92400e">Rak&rsquo;ah 2</text>
-          <text x="191" y="53" textAnchor="middle" fontSize="8" fontWeight="700" fill="#b45309">Extra Takbeers · Then Khutbah</text>
-          <text x="130" y="82" textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#92400e">6 extra (Hanafi) · 7 + 5 extra (Shafi&rsquo;i/Maliki/Hanbali)</text>
-        </svg>
-      )}
-
-      {diagramKey === 'janazah-standing' && (
-        <svg viewBox="0 0 280 90" className="w-full h-full" aria-label="Janazah 4 Takbeers standing only">
-          {[
-            { x: 10, t: 'Takbeer 1', d: 'Al-Fatihah' },
-            { x: 78, t: 'Takbeer 2', d: 'Salawat (Durood)' },
-            { x: 146, t: 'Takbeer 3', d: 'Dua for deceased' },
-            { x: 214, t: 'Takbeer 4', d: 'Salam to end' },
-          ].map((b, i) => (
-            <g key={b.t}>
-              <rect x={b.x} y={18} width={58} height={44} rx="10" fill="#f1f5f9" stroke="#334155" strokeWidth="2" />
-              <text x={b.x + 29} y={36} textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#0f172a">{b.t}</text>
-              <text x={b.x + 29} y={51} textAnchor="middle" fontSize="7.5" fontWeight="600" fill="#334155">{b.d}</text>
-              {i < 3 && <path d={`M ${b.x + 59} 40 L ${b.x + 67} 40`} stroke="#334155" strokeWidth="2" />}
-            </g>
-          ))}
-          <text x="140" y="81" textAnchor="middle" fontSize="8.8" fontWeight="800" fill="#1e293b">Standing only — NO Ruku and NO Sujood</text>
-        </svg>
-      )}
-
-      {diagramKey === 'fasting-day' && (
-        <svg viewBox="0 0 260 90" className="w-full h-full" aria-label="Fasting dawn to sunset timeline">
-          <rect x="20" y="34" width="220" height="18" rx="9" fill="#e2e8f0" />
-          <rect x="58" y="34" width="144" height="18" rx="9" fill="#f59e0b" />
-          <circle cx="58" cy="43" r="8" fill="#0f172a" />
-          <circle cx="202" cy="43" r="8" fill="#ea580c" />
-          <text x="58" y="22" textAnchor="middle" fontSize="9" fontWeight="800" fill="#0f172a">Fajr (Start)</text>
-          <text x="130" y="46" textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#ffffff">Fast &amp; Guard Character</text>
-          <text x="202" y="22" textAnchor="middle" fontSize="9" fontWeight="800" fill="#c2410c">Maghrib (Iftar)</text>
-          <text x="130" y="76" textAnchor="middle" fontSize="8.6" fontWeight="700" fill="#475569">No food, drink or marital intimacy from true dawn to sunset</text>
-        </svg>
-      )}
-
-      {diagramKey === 'zakat-calc' && (
-        <svg viewBox="0 0 260 90" className="w-full h-full" aria-label="Zakat 2.5 percent calculation">
-          <rect x="18" y="22" width="84" height="42" rx="10" fill="#dcfce7" stroke="#16a34a" strokeWidth="2" />
-          <text x="60" y="40" textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#166534">Savings ≥ Nisab</text>
-          <text x="60" y="54" textAnchor="middle" fontSize="7.8" fontWeight="700" fill="#15803d">Held 1 Lunar Year</text>
-          <text x="118" y="48" textAnchor="middle" fontSize="16" fontWeight="900" fill="#16a34a">×</text>
-          <rect x="132" y="22" width="52" height="42" rx="10" fill="#16a34a" />
-          <text x="158" y="47" textAnchor="middle" fontSize="13" fontWeight="900" fill="#ffffff">2.5%</text>
-          <text x="196" y="48" textAnchor="middle" fontSize="16" fontWeight="900" fill="#16a34a">=</text>
-          <rect x="208" y="22" width="40" height="42" rx="10" fill="#fef3c7" stroke="#d97706" strokeWidth="2" />
-          <text x="228" y="47" textAnchor="middle" fontSize="9" fontWeight="900" fill="#92400e">Zakat</text>
-          <text x="130" y="81" textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#166534">Distributed to the 8 eligible categories (Surah at-Tawbah 9:60)</text>
-        </svg>
-      )}
-
-      {diagramKey === 'hajj-tawaf' && (
-        <svg viewBox="0 0 220 90" className="w-full h-full" aria-label="Tawaf counter-clockwise around the Kabah">
-          <circle cx="110" cy="42" r="28" fill="none" stroke="#0284c7" strokeWidth="2.5" strokeDasharray="5 3" />
-          <rect x="97" y="29" width="26" height="26" rx="3" fill="#0f172a" stroke="#facc15" strokeWidth="2" />
-          <path d="M138 42 L134 32 L144 35 Z" fill="#0284c7" />
-          <path d="M82 42 L86 52 L76 49 Z" fill="#0284c7" />
-          <text x="110" y="82" textAnchor="middle" fontSize="8.8" fontWeight="800" fill="#0369a1">7 counter-clockwise circuits starting at Black Stone</text>
-        </svg>
-      )}
-
-      {diagramKey === 'hajj-sai' && (
-        <svg viewBox="0 0 240 90" className="w-full h-full" aria-label="Sai walking between Safa and Marwah">
-          <path d="M26 58 Q48 22 70 58 Z" fill="#fde68a" stroke="#d97706" strokeWidth="2" />
-          <text x="48" y="72" textAnchor="middle" fontSize="9" fontWeight="800" fill="#92400e">Safa</text>
-          <path d="M170 58 Q192 22 214 58 Z" fill="#fde68a" stroke="#d97706" strokeWidth="2" />
-          <text x="192" y="72" textAnchor="middle" fontSize="9" fontWeight="800" fill="#92400e">Marwah</text>
-          <path d="M74 42 L164 42" stroke="#0284c7" strokeWidth="3" strokeDasharray="5 3" markerEnd="url(#saiArrow)" />
-          <text x="120" y="34" textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#0369a1">7 walks (ends at Marwah)</text>
-          <defs>
-            <marker id="saiArrow" markerWidth="6" markerHeight="6" refX="4" refY="3" orient="auto">
-              <path d="M0,0 L6,3 L0,6 Z" fill="#0284c7" />
-            </marker>
-          </defs>
-        </svg>
-      )}
+      <div className="flex flex-wrap items-stretch gap-2">
+        {steps.map((s, i) => (
+          <React.Fragment key={`${s.label}-${i}`}>
+            <div
+              className={`flex-1 min-w-[92px] rounded-xl bg-white border border-slate-200 ${
+                compact ? 'p-2' : 'p-2.5 sm:p-3'
+              } text-center flex flex-col justify-center shadow-xs`}
+            >
+              <div className="text-[11px] font-black text-slate-900 leading-tight">{s.label}</div>
+              {s.sub && !compact && (
+                <div className="text-[10px] font-semibold text-slate-500 mt-0.5 leading-snug">
+                  {s.sub}
+                </div>
+              )}
+            </div>
+            {i < steps.length - 1 && !compact && (
+              <div className="hidden sm:flex items-center text-sky-500 shrink-0">
+                <ArrowRight size={15} />
+              </div>
+            )}
+          </React.Fragment>
+        ))}
+      </div>
     </div>
   );
+}
+
+/** Shows a zoomed/cropped single panel from one of our generated high-res illustration sheets. */
+function CroppedSheetPanel({
+  src,
+  alt,
+  captionEn,
+  captionUr,
+  panelIndex,
+  panelCount,
+  compact,
+}: {
+  src: string;
+  alt: string;
+  captionEn: string;
+  captionUr: string;
+  panelIndex: number;
+  panelCount: 2 | 3;
+  compact?: boolean;
+}) {
+  const aspectRatio = panelCount === 2 ? '688 / 768' : '459 / 768';
+  const widthScale = `${panelCount * 100}%`;
+  const shiftPercent = `-${(panelIndex * 100) / panelCount}%`;
+
+  return (
+    <figure className={IMAGE_CONTAINER_CLASS}>
+      <div
+        className={`w-full ${
+          compact ? 'h-36' : 'h-60 sm:h-76'
+        } bg-[#F0F9FF] flex items-center justify-center p-1 overflow-hidden`}
+      >
+        <div
+          className="relative h-full overflow-hidden rounded-lg"
+          style={{ aspectRatio }}
+        >
+          <img
+            src={src}
+            alt={alt}
+            loading="lazy"
+            style={{
+              width: widthScale,
+              height: '100%',
+              maxWidth: 'none',
+              transform: `translateX(${shiftPercent})`,
+            }}
+            className="block select-none"
+          />
+        </div>
+      </div>
+      {!compact && (
+        <figcaption className="px-4 py-2.5 bg-white border-t border-sky-100 flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-extrabold text-slate-800">{captionEn}</span>
+          <span className="font-nastaliq text-sm text-sky-900" lang="ur">
+            {captionUr}
+          </span>
+        </figcaption>
+      )}
+    </figure>
+  );
+}
+
+/** Shows a full clean generated educational illustration. */
+function FullIllustration({
+  src,
+  alt,
+  captionEn,
+  captionUr,
+  compact,
+}: {
+  src: string;
+  alt: string;
+  captionEn: string;
+  captionUr: string;
+  compact?: boolean;
+}) {
+  return (
+    <figure className={IMAGE_CONTAINER_CLASS}>
+      <div className={`w-full ${compact ? 'h-36' : 'h-60 sm:h-76'} bg-[#F0F9FF] flex items-center justify-center p-1`}>
+        <img src={src} alt={alt} loading="lazy" className="w-full h-full object-contain rounded-xl" />
+      </div>
+      {!compact && (
+        <figcaption className="px-4 py-2.5 bg-white border-t border-sky-100 flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-extrabold text-slate-800">{captionEn}</span>
+          <span className="font-nastaliq text-sm text-emerald-900" lang="ur">
+            {captionUr}
+          </span>
+        </figcaption>
+      )}
+    </figure>
+  );
+}
+
+export const PracticeStepDiagram: React.FC<PracticeStepDiagramProps> = ({
+  diagramKey,
+  compact = false,
+}) => {
+  switch (diagramKey) {
+    // REAL GENERATED HIGH-RES ILLUSTRATIONS FOR SALAH & WUDU
+    case 'salah-rafal':
+      return (
+        <CroppedSheetPanel
+          src="/assets/practice/salah_rafal_sheet.jpg"
+          alt="Raf' al-Yadayn — raising both hands cleanly beside the ears or shoulders"
+          captionEn="Raf‘ al-Yadayn — Raise hands to shoulders or ears, palms facing Qiblah"
+          captionUr="رفع الیدین — دونوں ہاتھ کندھوں یا کانوں تک اٹھائیں"
+          panelIndex={0}
+          panelCount={2}
+          compact={compact}
+        />
+      );
+    case 'salah-qiyam':
+      return (
+        <FullIllustration
+          src="/assets/practice/salah_qiyam.jpg"
+          alt="Qiyam standing posture with right hand over left hand"
+          captionEn="Qiyam — Stand straight calmly, right hand over left"
+          captionUr="قیام — قبلہ رخ سیدھے کھڑے ہو کر دایاں ہاتھ بائیں پر رکھیں"
+          compact={compact}
+        />
+      );
+    case 'salah-ruku':
+      return (
+        <FullIllustration
+          src="/assets/practice/salah_ruku.jpg"
+          alt="Ruku bowing posture with flat level back and hands gripping knees"
+          captionEn="Ruku — Level flat back aligned with head, hands gripping knees"
+          captionUr="رکوع — کمر اور سر برابر سیدھا رکھیں اور ہاتھ گھٹنوں پر جمائیں"
+          compact={compact}
+        />
+      );
+    case 'salah-sujood':
+      return (
+        <FullIllustration
+          src="/assets/practice/salah_sujood.jpg"
+          alt="Sujood prostration on 7 body contact points with forearms lifted"
+          captionEn="Sujood — 7 bones touching floor (forehead/nose, palms, knees, toes); forearms lifted"
+          captionUr="سجدہ — پیشانی، ناک، دونوں ہتھیلیاں، گھٹنے اور پنجے زمین پر ٹکیں، کہنیاں اٹھی رہیں"
+          compact={compact}
+        />
+      );
+    case 'salah-qadah':
+      return (
+        <CroppedSheetPanel
+          src="/assets/practice/salah_qadah_salam_sheet.jpg"
+          alt="Tashahhud sitting posture in Qa'dah with raised right index finger"
+          captionEn="Qa‘dah (Tashahhud) — Sit calmly, raise right index finger at testimony"
+          captionUr="قعدہ (التحیات) — سکون سے بیٹھ کر شہادت کی انگلی اٹھائیں"
+          panelIndex={0}
+          panelCount={3}
+          compact={compact}
+        />
+      );
+    case 'salah-salam':
+      return (
+        <FullIllustration
+          src="/assets/practice/salah_qadah_salam_sheet.jpg"
+          alt="Ending Salah with Tashahhud then Salam turning right and left"
+          captionEn="Salam — Turn head gently right first, then left"
+          captionUr="سلام — پہلے دائیں طرف اور پھر بائیں طرف سلام پھیریں"
+          compact={compact}
+        />
+      );
+    case 'wudu-overview':
+      return (
+        <FullIllustration
+          src="/assets/practice/wudu_hands_face_arms_sheet.jpg"
+          alt="Wudu overview showing hands, face, and arms washing"
+          captionEn="Wudu — Hands, Mouth/Nose, Full Face, Arms to Elbows, Head/Ears & Feet to Ankles"
+          captionUr="وضو — ہاتھ، کلی و ناک، چہرہ، کہنیوں سمیت بازو، سر و کانوں کا مسح اور ٹخنوں سمیت پاؤں"
+          compact={compact}
+        />
+      );
+    case 'wudu-hands':
+      return (
+        <CroppedSheetPanel
+          src="/assets/practice/wudu_hands_face_arms_sheet.jpg"
+          alt="Washing both hands up to the wrists with interlacing fingers"
+          captionEn="Wash both hands up to the wrists & between fingers (3×)"
+          captionUr="دونوں ہاتھ گٹوں تک اور انگلیوں کا خلال کرتے ہوئے دھوئیں (تین بار)"
+          panelIndex={0}
+          panelCount={3}
+          compact={compact}
+        />
+      );
+    case 'wudu-face':
+      return (
+        <CroppedSheetPanel
+          src="/assets/practice/wudu_hands_face_arms_sheet.jpg"
+          alt="Washing complete face from hairline to chin and ear to ear"
+          captionEn="Wash complete face: hairline to chin, ear to ear (3×)"
+          captionUr="پورا چہرہ پیشانی کے بالوں سے ٹھوڑی اور ایک کان سے دوسرے کان تک دھوئیں"
+          panelIndex={1}
+          panelCount={3}
+          compact={compact}
+        />
+      );
+    case 'wudu-arms':
+      return (
+        <CroppedSheetPanel
+          src="/assets/practice/wudu_hands_face_arms_sheet.jpg"
+          alt="Washing forearm thoroughly including the elbow joint"
+          captionEn="Wash right then left arm from fingertips INCLUDING elbows (3×)"
+          captionUr="دونوں بازو انگلیوں سے کہنیوں سمیت دھوئیں (تین بار)"
+          panelIndex={2}
+          panelCount={3}
+          compact={compact}
+        />
+      );
+    case 'wudu-head':
+      return (
+        <FullIllustration
+          src="/assets/practice/wudu_masah_ears.jpg"
+          alt="Wiping head front to back and wiping inside and behind ears"
+          captionEn="Masah — Wipe head from front hairline to nape & wipe inner/outer ears (1×)"
+          captionUr="مسح — سر کا مسح پیشانی سے گردن تک اور کانوں کا اندر باہر سے مسح کریں"
+          compact={compact}
+        />
+      );
+    case 'wudu-feet':
+      return (
+        <FullIllustration
+          src="/assets/practice/wudu_feet.jpg"
+          alt="Washing feet thoroughly including heels, toes, and ankle bones"
+          captionEn="Wash right then left foot thoroughly INCLUDING ankle bones & heels (3×)"
+          captionUr="پہلے دایاں پھر بایاں پاؤں ٹخنوں، ایڑیوں اور انگلیوں سمیت اچھی طرح دھوئیں"
+          compact={compact}
+        />
+      );
+
+    // CLEAN MODERN BILINGUAL SEQUENCE VISUALS FOR ALL OTHER GUIDES
+    case 'wudu-khuffain':
+      return (
+        <SequenceStrip
+          icon={Droplets}
+          accent="bg-sky-600"
+          titleEn="Masah Over Leather Socks (Khuffain)"
+          titleUr="موزوں پر مسح کا طریقہ"
+          compact={compact}
+          steps={[
+            { label: 'Worn in Wudu', sub: 'Put on after full wudu' },
+            { label: '24h / 72h Limit', sub: 'Resident 1 day · Traveler 3 days' },
+            { label: 'Wipe Top Only', sub: 'Wet fingers from toes to shin' },
+          ]}
+        />
+      );
+    case 'ghusl-flow':
+      return (
+        <SequenceStrip
+          icon={Droplets}
+          accent="bg-cyan-600"
+          titleEn="Complete Ghusl Sequence"
+          titleUr="غسل کی مکمل ترتیب"
+          compact={compact}
+          steps={[
+            { label: '1. Niyyah & Hands', sub: 'Intention + wash hands 3×' },
+            { label: '2. Cleanse Impurity', sub: 'Wash affected areas' },
+            { label: '3. Full Wudu', sub: 'Rinse mouth & nose' },
+            { label: '4. Whole Body', sub: 'Head → Right → Left' },
+          ]}
+        />
+      );
+    case 'tayammum-flow':
+      return (
+        <SequenceStrip
+          icon={Compass}
+          accent="bg-amber-600"
+          titleEn="Tayammum Sequence"
+          titleUr="تیمم کی ترتیب"
+          compact={compact}
+          steps={[
+            { label: '1. Niyyah', sub: 'No safe water available' },
+            { label: '2. Strike Earth', sub: 'Blow off excess dust' },
+            { label: '3. Wipe Face', sub: 'Hairline to chin once' },
+            { label: '4. Wipe Hands', sub: 'To wrists / elbows (per school)' },
+          ]}
+        />
+      );
+    case 'taharah-flow':
+      return (
+        <SequenceStrip
+          icon={ShieldCheck}
+          accent="bg-teal-600"
+          titleEn="Purification & Cleanliness"
+          titleUr="طہارت و پاکیزگی کے اصول"
+          compact={compact}
+          steps={[
+            { label: 'Enter with Left', sub: 'Read toilet entry dua' },
+            { label: 'Istinja', sub: 'Cleanse gently with left hand' },
+            { label: 'Clean Clothes', sub: 'Wash off najasah spots' },
+            { label: 'Exit with Right', sub: 'Say Ghufranaka' },
+          ]}
+        />
+      );
+    case 'adhan-flow':
+      return (
+        <SequenceStrip
+          icon={Moon}
+          accent="bg-emerald-600"
+          titleEn="Adhan & Iqamah"
+          titleUr="اذان اور اقامت کی ترتیب"
+          compact={compact}
+          steps={[
+            { label: 'Face Qiblah', sub: 'Stand in wudu calmly' },
+            { label: 'Call Adhan', sub: 'Slow & clear pauses' },
+            { label: 'Repeat Softly', sub: 'Say La hawla at Hayya ala' },
+            { label: 'Dua After Adhan', sub: 'Al-Wasila supplication' },
+          ]}
+        />
+      );
+    case 'nafl-times':
+      return (
+        <SequenceStrip
+          icon={Sun}
+          accent="bg-emerald-600"
+          titleEn="Recommended Voluntary Prayers"
+          titleUr="مسنون اور نفل نمازوں کے اوقات"
+          compact={compact}
+          steps={[
+            { label: 'Tahajjud', sub: 'Last third of night' },
+            { label: 'Ishraq / Duha', sub: '15 min after sunrise → midday' },
+            { label: 'Tahiyyat al-Masjid', sub: '2 rak’ahs upon entering' },
+            { label: 'Witr', sub: 'Odd rak’ahs after Isha' },
+          ]}
+        />
+      );
+    case 'traveler-flow':
+      return (
+        <SequenceStrip
+          icon={Compass}
+          accent="bg-sky-700"
+          titleEn="Qasr & Jam‘ (Traveler’s Ease)"
+          titleUr="قصر اور جمع کی سہولت"
+          compact={compact}
+          steps={[
+            { label: '4 → 2 Rak’ahs', sub: 'Dhuhr, Asr & Isha shortened' },
+            { label: 'Fajr & Maghrib', sub: 'Remain 2 & 3 rak’ahs' },
+            { label: 'Combine if Needed', sub: 'Dhuhr+Asr or Maghrib+Isha' },
+          ]}
+        />
+      );
+    case 'sahw-flow':
+      return (
+        <SequenceStrip
+          icon={BookOpen}
+          accent="bg-indigo-600"
+          titleEn="Sujood as-Sahw & at-Tilawah"
+          titleUr="سجدہ سہو اور سجدہ تلاوت"
+          compact={compact}
+          steps={[
+            { label: 'Finish Tashahhud', sub: 'In final sitting' },
+            { label: '2 Extra Prostrations', sub: 'Say Subhana Rabbiyal-A‘la' },
+            { label: 'Conclude with Salam', sub: 'Right & left (school timing varies)' },
+          ]}
+        />
+      );
+    case 'congregation-flow':
+      return (
+        <SequenceStrip
+          icon={Users}
+          accent="bg-emerald-700"
+          titleEn="Congregational Prayer (Jama‘ah)"
+          titleUr="باجماعت نماز اور صف بندی"
+          compact={compact}
+          steps={[
+            { label: 'Straighten Rows', sub: 'Shoulder to shoulder calmly' },
+            { label: 'Follow Imam', sub: 'Never precede Imam' },
+            { label: 'Latecomer (Masbuq)', sub: 'Stand after Salam to finish missed' },
+          ]}
+        />
+      );
+    case 'jumuah-flow':
+      return (
+        <SequenceStrip
+          icon={Users}
+          accent="bg-purple-600"
+          titleEn="Friday Jumu‘ah Sequence"
+          titleUr="نمازِ جمعہ کی ترتیب"
+          compact={compact}
+          steps={[
+            { label: 'Ghusl & Kahf', sub: 'Clean dress & Salawat' },
+            { label: 'Two Khutbahs', sub: 'Listen silently (no phone)' },
+            { label: '2 Fard Aloud', sub: 'Behind the Imam' },
+            { label: 'Sunnah & Dua', sub: 'Seek Friday’s accepted hour' },
+          ]}
+        />
+      );
+    case 'eid-takbeer':
+      return (
+        <SequenceStrip
+          icon={Sun}
+          accent="bg-amber-500"
+          titleEn="Eid Prayer Sequence"
+          titleUr="نمازِ عید کی ترتیب"
+          compact={compact}
+          steps={[
+            { label: 'No Adhan / Iqamah', sub: 'Takbeerat before prayer' },
+            { label: 'Rak’ah 1 + Takbeers', sub: '3 extra (H) · 7 (Sh/M/Hb)' },
+            { label: 'Rak’ah 2 + Takbeers', sub: '3 before Ruku (H) · 5 before Fatihah' },
+            { label: '2 Eid Khutbahs', sub: 'Listen AFTER the prayer' },
+          ]}
+        />
+      );
+    case 'special-prayer-flow':
+      return (
+        <SequenceStrip
+          icon={Moon}
+          accent="bg-indigo-700"
+          titleEn="Special Sunnah Prayers"
+          titleUr="خاص مسنون نمازیں"
+          compact={compact}
+          steps={[
+            { label: 'Istikhara', sub: '2 rak’ahs + guidance dua' },
+            { label: 'Kusuf / Khusuf', sub: '2 rak’ahs with double Ruku' },
+            { label: 'Istisqa', sub: 'Humility & prayer for rain' },
+            { label: 'Taraweeh', sub: '8 or 20 rak’ahs in Ramadan' },
+          ]}
+        />
+      );
+    case 'janazah-standing':
+      return (
+        <SequenceStrip
+          icon={Heart}
+          accent="bg-slate-700"
+          titleEn="Salat al-Janazah (Standing Only — NO Ruku / NO Sujood)"
+          titleUr="نمازِ جنازہ — چار تکبیریں، صرف قیام"
+          compact={compact}
+          steps={[
+            { label: 'Takbeer 1', sub: 'Fatihah / Sana' },
+            { label: 'Takbeer 2', sub: 'Durood Ibrahim' },
+            { label: 'Takbeer 3', sub: 'Sincere dua for deceased' },
+            { label: 'Takbeer 4', sub: 'Brief pause & Salam' },
+          ]}
+        />
+      );
+    case 'fasting-day':
+      return (
+        <SequenceStrip
+          icon={Moon}
+          accent="bg-orange-500"
+          titleEn="Fasting Day Timeline"
+          titleUr="روزے کا یومیہ نظام"
+          compact={compact}
+          steps={[
+            { label: 'Suhoor', sub: 'Eat before Fajr + Niyyah' },
+            { label: 'Fajr → Maghrib', sub: 'Fast + guard tongue & heart' },
+            { label: 'Iftar at Sunset', sub: 'Dates/water + closing dua' },
+            { label: 'Tarawih / Qiyam', sub: 'Night worship & Quran' },
+          ]}
+        />
+      );
+    case 'voluntary-fasts':
+      return (
+        <SequenceStrip
+          icon={Calendar}
+          accent="bg-orange-600"
+          titleEn="Beloved Voluntary Fasts"
+          titleUr="نفلی اور مسنون روزے"
+          compact={compact}
+          steps={[
+            { label: 'Mon & Thu', sub: 'Deeds raised weekly' },
+            { label: '13, 14, 15th', sub: 'White Days (Ayyam al-Bid)' },
+            { label: '6 of Shawwal', sub: 'Reward of fasting all year' },
+            { label: 'Arafah & Ashura', sub: 'Major expiation of sins' },
+          ]}
+        />
+      );
+    case 'itikaf-flow':
+      return (
+        <SequenceStrip
+          icon={Moon}
+          accent="bg-indigo-600"
+          titleEn="I‘tikaf & Laylatul Qadr"
+          titleUr="اعتکاف اور شبِ قدر"
+          compact={compact}
+          steps={[
+            { label: 'Last 10 Nights', sub: 'Enter before sunset of 20th' },
+            { label: 'Stay in Masjid', sub: 'Quran, dhikr & sincere dua' },
+            { label: 'Odd Nights', sub: 'Seek 21, 23, 25, 27, 29th' },
+          ]}
+        />
+      );
+    case 'zakat-calc':
+      return (
+        <SequenceStrip
+          icon={HandHeart}
+          accent="bg-green-700"
+          titleEn="Zakat Formula (2.5%)"
+          titleUr="زکوٰۃ کا نصاب اور حساب"
+          compact={compact}
+          steps={[
+            { label: 'Net Savings ≥ Nisab', sub: 'Gold ~87.48g · Silver ~612.36g' },
+            { label: '1 Lunar Year', sub: '354 Hijri days passed' },
+            { label: 'Multiply × 2.5%', sub: 'Divide net wealth by 40' },
+            { label: '8 Eligible Groups', sub: 'Surah at-Tawbah 9:60' },
+          ]}
+        />
+      );
+    case 'hajj-tawaf':
+      return (
+        <SequenceStrip
+          icon={Compass}
+          accent="bg-teal-700"
+          titleEn="Tawaf & Pilgrimage Core Steps"
+          titleUr="طواف اور حج کے ارکان"
+          compact={compact}
+          steps={[
+            { label: 'Ihram at Miqat', sub: 'Talbiyah & pure intent' },
+            { label: '7× Tawaf', sub: 'Counter-clockwise around Ka‘bah' },
+            { label: '7× Sa‘i', sub: 'Safa → Marwah (ends Marwah)' },
+            { label: 'Halq / Taqsir', sub: 'Shave or trim hair' },
+          ]}
+        />
+      );
+    case 'hajj-sai':
+      return (
+        <SequenceStrip
+          icon={Compass}
+          accent="bg-amber-600"
+          titleEn="Sa‘i Between Safa & Marwah"
+          titleUr="صفا اور مروہ کی سعی"
+          compact={compact}
+          steps={[
+            { label: 'Start at Safa', sub: 'Face Ka‘bah & make dua' },
+            { label: '7 Trips Total', sub: 'Safa → Marwah = 1 trip' },
+            { label: 'Green Lights', sub: 'Men jog briskly between markers' },
+            { label: 'End at Marwah', sub: 'Finish 7th walk with dua' },
+          ]}
+        />
+      );
+    case 'qurbani-flow':
+      return (
+        <SequenceStrip
+          icon={HandHeart}
+          accent="bg-emerald-700"
+          titleEn="Qurbani & Aqiqah Distribution"
+          titleUr="قربانی اور عقیقہ کی تقسیم"
+          compact={compact}
+          steps={[
+            { label: '1/3 Family', sub: 'Keep for household' },
+            { label: '1/3 Relatives', sub: 'Gift to friends & neighbors' },
+            { label: '1/3 The Poor', sub: 'Share joyfully with needy' },
+          ]}
+        />
+      );
+    case 'daily-adhkar':
+      return (
+        <SequenceStrip
+          icon={BookOpen}
+          accent="bg-emerald-600"
+          titleEn="Daily Quran & Adhkar Rhythm"
+          titleUr="تلاوتِ قرآن اور روزمرہ اذکار"
+          compact={compact}
+          steps={[
+            { label: 'Wudu & Respect', sub: 'Clean hands & calm heart' },
+            { label: 'Tajweed Pace', sub: 'Clear letters & pauses' },
+            { label: 'Morning / Evening', sub: 'Ayat al-Kursi & 3 Quls' },
+          ]}
+        />
+      );
+    case 'daily-duas':
+      return (
+        <SequenceStrip
+          icon={Heart}
+          accent="bg-rose-600"
+          titleEn="Duas Through the Day"
+          titleUr="صبح و شام اور روزمرہ کی دعائیں"
+          compact={compact}
+          steps={[
+            { label: 'Waking & Sleeping', sub: 'Start & end remembering Allah' },
+            { label: 'Meals & Home', sub: 'Bismillah & Alhamdulillah' },
+            { label: 'Travel & Stress', sub: 'Place trust in Allah' },
+          ]}
+        />
+      );
+    case 'halal-food':
+      return (
+        <SequenceStrip
+          icon={ShieldCheck}
+          accent="bg-lime-700"
+          titleEn="Halal, Tayyib & Adab of Eating"
+          titleUr="حلال، طیب اور کھانے کے آداب"
+          compact={compact}
+          steps={[
+            { label: 'Wash & Bismillah', sub: 'Eat with right hand' },
+            { label: 'Nearest Side', sub: 'Never criticize food' },
+            { label: 'Moderation', sub: '1/3 food · 1/3 water · 1/3 air' },
+            { label: 'Alhamdulillah', sub: 'Thank Allah afterward' },
+          ]}
+        />
+      );
+    case 'conduct-adab':
+      return (
+        <SequenceStrip
+          icon={Users}
+          accent="bg-teal-600"
+          titleEn="Islamic Social Character"
+          titleUr="اسلامی معاشرتی اخلاق"
+          compact={compact}
+          steps={[
+            { label: 'Salam First', sub: 'Spread peace warmly' },
+            { label: 'Honor Parents', sub: 'Gentlest tone & service' },
+            { label: 'Neighbors & Guests', sub: 'Generosity & zero harm' },
+            { label: 'Visit the Sick', sub: 'Short visit & healing dua' },
+          ]}
+        />
+      );
+    case 'family-nikah':
+      return (
+        <SequenceStrip
+          icon={Heart}
+          accent="bg-pink-600"
+          titleEn="Nikah Pillars & Family Mercy"
+          titleUr="نکاح اور خاندانی زندگی"
+          compact={compact}
+          steps={[
+            { label: 'Consent & Wali', sub: 'Clear mutual agreement' },
+            { label: '2 Witnesses', sub: 'Public announcement' },
+            { label: 'Mahr & Walima', sub: 'Wife’s honored gift & feast' },
+            { label: 'Mercy & Rights', sub: 'Kindness to spouse & child' },
+          ]}
+        />
+      );
+    case 'trade-finance':
+      return (
+        <SequenceStrip
+          icon={Scale}
+          accent="bg-slate-700"
+          titleEn="Ethical Trade & Contracts"
+          titleUr="تجارت، قرض اور وراثت کے اصول"
+          compact={compact}
+          steps={[
+            { label: 'Full Honesty', sub: 'Disclose defects clearly' },
+            { label: 'Written Loans', sub: 'Record debts (2:282)' },
+            { label: 'Zero Riba', sub: 'Avoid exploitative interest' },
+            { label: 'Fair Inheritance', sub: 'Honor Quranic shares' },
+          ]}
+        />
+      );
+    case 'shahada-flow':
+      return (
+        <SequenceStrip
+          icon={Heart}
+          accent="bg-emerald-600"
+          titleEn="Embracing Islam (Shahada)"
+          titleUr="شہادت اور قبولِ اسلام"
+          compact={compact}
+          steps={[
+            { label: 'Heart’s Belief', sub: 'Oneness of Allah & Messenger' },
+            { label: 'Say Shahada', sub: 'With understanding & sincerity' },
+            { label: 'Ghusl & First Salah', sub: 'Fresh start — past sins forgiven' },
+          ]}
+        />
+      );
+    case 'calendar-tools':
+    default:
+      return (
+        <SequenceStrip
+          icon={Calendar}
+          accent="bg-indigo-600"
+          titleEn="Hijri Calendar, Qiblah & Prayer Times"
+          titleUr="اسلامی کیلنڈر، قبلہ اور اوقاتِ نماز"
+          compact={compact}
+          steps={[
+            { label: '12 Lunar Months', sub: 'Muharram → Dhul-Hijjah' },
+            { label: 'Qiblah Direction', sub: 'Face Masjid al-Haram' },
+            { label: '5 Daily Windows', sub: 'Fajr · Dhuhr · Asr · Maghrib · Isha' },
+          ]}
+        />
+      );
+  }
 };
 
 export default PracticeStepDiagram;
