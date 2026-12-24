@@ -45,14 +45,27 @@ function normalizeUrduForNaturalSpeech(raw: string): string {
         .replace(/رضي\s*الله\s*عنها/g, ' رضی اللہ عنہا ')
         .replace(/رضي\s*الله\s*عنهم/g, ' رضی اللہ عنہم ')
         .replace(/رضي\s*الله\s*عنه/g, ' رضی اللہ عنہ ')
+        .replace(/رضی\s*اللہ\s*عنہما/g, ' رضی اللہ عنہما ')
         .replace(/رضی\s*اللہ\s*عنہا/g, ' رضی اللہ عنہا ')
         .replace(/رضی\s*اللہ\s*عنہم/g, ' رضی اللہ عنہم ')
         .replace(/رضی\s*اللہ\s*عنہ/g, ' رضی اللہ عنہ ')
         .replace(/\(RA\)|\(R\.A\.?\)|\bRA\b/gi, ' رضی اللہ عنہ ')
-        .replace(/عَلَيْهِ\s*السَّلَامُ?/g, ' علیہ السلام ')
-        .replace(/عليه\s*السلام/g, ' علیہ السلام ')
+        .replace(/عَلَيْهِمَا\s*السَّلَامُ?|عليهما\s*السلام/g, ' علیہما السلام ')
+        .replace(/عَلَيْهِمُ?\s*السَّلَامُ?|عليهم\s*السلام/g, ' علیہم السلام ')
+        .replace(/عَلَيْهَا\s*السَّلَامُ?|عليها\s*السلام/g, ' علیہا السلام ')
+        .replace(/عَلَيْهِ\s*السَّلَامُ?|عليه\s*السلام/g, ' علیہ السلام ')
+        .replace(/علیہما\s*السلام/g, ' علیہما السلام ')
+        .replace(/علیہم\s*السلام/g, ' علیہم السلام ')
+        .replace(/علیہا\s*السلام/g, ' علیہا السلام ')
         .replace(/\(AS\)|\(A\.S\.?\)|\bAS\b/gi, ' علیہ السلام ')
-        .replace(/جَلَّ\s*جَلَالُهُ?/g, ' جل جلالہ ')
+        .replace(/رحمہم\s*اللہ|رحمهم\s*الله/g, ' رحمہم اللہ ')
+        .replace(/رحمہما\s*اللہ|رحمهما\s*الله/g, ' رحمہما اللہ ')
+        .replace(/رحمہ\s*اللہ|رحمه\s*الله/g, ' رحمہ اللہ ')
+        .replace(/سبحانہ\s*و\s*تعالیٰ?|سبحانه\s*وتعالى/g, ' سبحانہ و تعالی ')
+        .replace(/تبارک\s*و\s*تعالیٰ?/g, ' تبارک و تعالی ')
+        .replace(/عز\s*و\s*جل|عزوجل/g, ' عزوجل ')
+        .replace(/جَلَّ\s*جَلَالُهُ?|جل\s*جلالہ/g, ' جل جلالہ ')
+        .replace(/جل\s*شانہ/g, ' جل شانہ ')
         .replace(/تَعَالَى|تعالیٰ/g, 'تعالی')
         // Convert inline Arabic/Urdu short symbols smoothly
         .replace(/ہجری/g, 'ہجری')
@@ -66,19 +79,19 @@ function normalizeUrduForNaturalSpeech(raw: string): string {
         // Remove stray parenthetical English abbreviations or Latin letters so Urdu voice never spells English letters
         .replace(/\([A-Za-z0-9\s.,'\-/:;&]+\)/g, ' ')
         .replace(/[A-Za-z]+/g, ' ')
-        // Replace bullet characters with natural full stop pauses
-        .replace(/[•▪▸►◆●]/g, '۔ ');
+        // Replace bullet characters and long dashes with natural Urdu pauses
+        .replace(/[•▪▸►◆●]/g, '۔ ')
+        .replace(/\s*[—–]\s*/g, '، ');
 
     // Strip Arabic harakat/tashkeel for crisp Pakistani Urdu neural pronunciation
     s = stripDiacritics(s);
 
-    // Normalize Arabic glyphs into standard Urdu orthography
+    // Normalize Arabic glyphs into standard Urdu orthography (preserving ؤ for authentic words like مؤمن/سؤال)
     s = s
         .replace(/ك/g, 'ک')
         .replace(/ي/g, 'ی')
         .replace(/ة/g, 'ہ')
         .replace(/ى/g, 'ی')
-        .replace(/ؤ/g, 'و')
         .replace(/،\s*،+/g, '، ')
         .replace(/۔\s*۔+/g, '۔ ')
         .replace(/\s*:\s*/g, '۔ ')
@@ -199,18 +212,19 @@ const MALE_VOICE_PROFILES = {
 } as const;
 
 // Unified primary voice key — guarantees the EXACT SAME deep male documentary narrator
-// across ALL Prophets, Main Headings, Points 1..N, Learn, Hadith, Duas, Discover, Bookmarks, and Chat!
+// across ALL Prophets, Main Headings, Points 1..N, Learn, Hadith, Duas, Discover, Practice, Bookmarks, and Chat!
 const UNIFIED_PRIMARY_VOICE = 'Charon';
+const CACHE_VOICE_TAG = 'Charon_v4';
 
-// In-memory + persistent disk cache (v3: pure unpolluted documentary Charon takes saved permanently)
-const MAX_AUDIO_CACHE = 2000;
+// In-memory + persistent disk cache (v4: richly directed native Urdu/Arabic/English Charon takes saved permanently)
+const MAX_AUDIO_CACHE = 2500;
 const resolveDiskCacheDir = (): string => {
-    const persistent = path.join(process.cwd(), '.tts_audio_cache_v3');
+    const persistent = path.join(process.cwd(), '.tts_audio_cache_v4');
     try {
         fs.mkdirSync(persistent, { recursive: true });
         return persistent;
     } catch {
-        const tmp = path.join(os.tmpdir(), 'ryh_tts_cache_v3');
+        const tmp = path.join(os.tmpdir(), 'ryh_tts_cache_v4');
         try { fs.mkdirSync(tmp, { recursive: true }); } catch {}
         return tmp;
     }
@@ -377,13 +391,14 @@ async function synthesizeWithEdgeMaleNeural(text: string, targetLang: 'ar' | 'ur
 
 // Universal multi-model Charon pool (same exact documentary narrator voice across all models!)
 // IMPORTANT:
-// - gemini-3.8-flash-tts and gemini-3.1-flash-tts-preview speak ONLY the text inside `contents`
-//   (never pass inline style instructions to them or they will read the prompt aloud!).
-// - gemini-2.5-flash-preview-tts supports natural directing instructions cleanly without speaking them.
+// - gemini-2.5-flash-preview-tts supports natural directing instructions cleanly without speaking them,
+//   so it runs FIRST to deliver authentic native Pakistani Urdu, Classical Arabic, and British documentary accents!
+// - gemini-3.8-flash-tts and gemini-3.1-flash-tts-preview act as seamless instant failovers and MUST NOT receive
+//   inline style instructions (otherwise they would read the prompt aloud).
 const CHARON_MODEL_POOL: Array<{ model: string; supportsInlineDirection: boolean }> = [
+    { model: 'gemini-2.5-flash-preview-tts', supportsInlineDirection: true },
     { model: 'gemini-3.8-flash-tts', supportsInlineDirection: false },
     { model: 'gemini-3.1-flash-tts-preview', supportsInlineDirection: false },
-    { model: 'gemini-2.5-flash-preview-tts', supportsInlineDirection: true },
 ];
 
 const modelCooldownUntil = new Map<string, number>();
@@ -430,10 +445,10 @@ async function synthesizeWithUnifiedCharonVoice(
 
     const legacyDirection =
         targetLang === 'ar'
-            ? 'Read the following Classical Arabic text aloud in a deep, dignified, native elder male Arabic scholar voice with serene reverence and accurate classical pronunciation. Speak ONLY the Arabic text below:'
+            ? 'Read the following Classical Arabic text aloud in a deep, dignified, native Saudi male Arabic scholar voice with serene reverence, clear tajweed-inspired articulation, and natural unhurried pauses. Do NOT read these instructions—speak ONLY the Arabic text below:'
             : targetLang === 'ur'
-            ? 'Narrate the following Urdu Islamic history text smoothly like a native Pakistani male scholar and master documentary storyteller with warm emotion, clear Urdu grammar, and accurate Urdu counting. Speak ONLY the Urdu text below:'
-            : 'Narrate the following Islamic history script like a seasoned British male documentary narrator with over 30 years of broadcast experience, speaking warmly and naturally with authentic Arabic and Urdu pronunciation for Islamic terms and names. Speak ONLY the script below:';
+            ? 'Narrate the following Urdu Islamic documentary text in the warm, deep, expressive voice of a native Pakistani male scholar and master storyteller (Lahore/Karachi standard Urdu accent). Speak smoothly with natural breathing pauses at commas and full stops, heartfelt reverence, authentic pronunciation of Arabic-origin Urdu letters (ق, غ, خ, ص, ض, ط, ظ, ع, ح), and natural Urdu counting—NEVER like robotic reading. Do NOT read these instructions—speak ONLY the Urdu text below:'
+            : 'Narrate the following Islamic history documentary script in a seasoned British male broadcast narrator voice with over 30 years of documentary experience: warm, calm, authoritative storytelling cadence with authentic Arabic and Urdu pronunciation for names, prophets, and Islamic terms. Do NOT read these instructions—speak ONLY the script below:';
 
     return runInGeminiQueue(async () => {
         const ai = new GoogleGenAI({
@@ -556,7 +571,7 @@ export default async function handler(req: any, res: any) {
     }
 
     const profile = MALE_VOICE_PROFILES[targetLang];
-    const cacheKey = makeCacheKey(UNIFIED_PRIMARY_VOICE, profile.lang, preparedText);
+    const cacheKey = makeCacheKey(CACHE_VOICE_TAG, profile.lang, preparedText);
     const cached = getFromCache(cacheKey);
     if (cached) {
         return res.status(200).json(cached);

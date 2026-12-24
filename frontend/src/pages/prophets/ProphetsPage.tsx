@@ -15,6 +15,7 @@ import { PROPHET_QURAN_VERSES } from '../../data/prophetQuranVerses';
 import { useGamification } from '../../contexts/GamificationContext';
 import {
     playAiVoiceSequence,
+    prefetchAiVoiceSequence,
     stopCurrentAiVoice,
     VoicePlaybackController,
     VoiceSequenceSegment,
@@ -258,6 +259,17 @@ export default function ProphetsPage() {
             ? PROPHETS_LIST[activeIndex + 1]
             : null;
 
+    // Quietly pre-save the active prophet's Arabic + Urdu intro into local IndexedDB cache
+    useEffect(() => {
+        const timer = window.setTimeout(() => {
+            void prefetchAiVoiceSequence([
+                { text: `${activeProphet.nameArabic}، ${activeProphet.titleArabic}`, lang: 'ar-SA' },
+                { text: `${activeProphet.nameUrdu}۔ ${activeProphet.titleUrdu}۔ ${activeProphet.summaryUrdu}`, lang: 'ur-PK' },
+            ]);
+        }, 700);
+        return () => window.clearTimeout(timer);
+    }, [activeProphet.id, activeProphet.nameArabic, activeProphet.titleArabic, activeProphet.nameUrdu, activeProphet.titleUrdu, activeProphet.summaryUrdu]);
+
     const handleSelectProphet = (prophet: ProphetStory, scrollToStory = true) => {
         stopVoice();
         setSelectedId(prophet.id);
@@ -442,7 +454,7 @@ export default function ProphetsPage() {
     const heroHighlighted = activeHighlightStepId === `prophet-hero-${activeProphet.id}`;
 
     return (
-        <div className="min-h-screen bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] bg-fixed bg-sky-300 font-sans pb-32 overflow-x-hidden">
+        <div className="min-h-screen bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] bg-fixed bg-sky-300 font-sans pb-36 md:pb-28 overflow-x-hidden">
             {/* Soft Background Accents */}
             <div className="fixed inset-0 pointer-events-none overflow-hidden">
                 <div className="absolute top-[-10%] right-[-10%] w-[38%] h-[38%] bg-orange-300/35 rounded-full blur-[90px]" />
@@ -570,12 +582,17 @@ export default function ProphetsPage() {
                                             </span>
                                         )}
                                     </div>
+                                    <p className={`font-nastaliq text-sm leading-[1.8] text-right truncate ${
+                                        selected ? 'text-yellow-100' : 'text-emerald-900'
+                                    }`} dir="rtl" lang="ur">
+                                        {p.nameUrdu}
+                                    </p>
                                     <p className="text-xs font-black leading-tight truncate">
                                         {p.nameEnglish.replace('Prophet ', '')}
                                     </p>
                                     <p className={`font-arabic text-xs mt-0.5 truncate ${
                                         selected ? 'text-amber-100' : 'text-slate-600'
-                                    }`} dir="rtl">
+                                    }`} dir="rtl" lang="ar">
                                         {p.nameArabic}
                                     </p>
                                 </button>
@@ -686,9 +703,19 @@ export default function ProphetsPage() {
                             </p>
                         </div>
 
-                        {/* English Heading + Summary */}
-                        <div className="space-y-2 border-t border-white/25 pt-4">
-                            <h2 className="text-3xl sm:text-4xl font-black leading-tight">
+                        {/* Urdu Heading + Summary (FIRST) */}
+                        <div className="border-t border-white/25 pt-4 text-right space-y-1.5" dir="rtl" lang="ur">
+                            <p className="font-nastaliq text-2xl sm:text-3xl text-yellow-200 leading-[2.05]">
+                                {activeProphet.nameUrdu} — {activeProphet.titleUrdu}
+                            </p>
+                            <p className="font-nastaliq text-lg sm:text-xl text-white leading-[2.35]">
+                                {activeProphet.summaryUrdu}
+                            </p>
+                        </div>
+
+                        {/* English Heading + Summary (SECOND) */}
+                        <div className="mt-4 pt-4 border-t border-white/25 space-y-2">
+                            <h2 className="text-2xl sm:text-4xl font-black leading-tight">
                                 {activeProphet.nameEnglish}
                             </h2>
                             <p className="text-base sm:text-lg font-extrabold text-amber-100">
@@ -696,16 +723,6 @@ export default function ProphetsPage() {
                             </p>
                             <p className="text-sm sm:text-base font-semibold text-white/95 leading-relaxed pt-1">
                                 {activeProphet.summaryEnglish}
-                            </p>
-                        </div>
-
-                        {/* Urdu Heading + Summary */}
-                        <div className="mt-4 pt-4 border-t border-white/25 text-right space-y-1.5" dir="rtl">
-                            <p className="font-nastaliq text-2xl sm:text-3xl text-yellow-200 leading-[2]">
-                                {activeProphet.nameUrdu} — {activeProphet.titleUrdu}
-                            </p>
-                            <p className="font-nastaliq text-lg sm:text-xl text-white leading-[2.3]">
-                                {activeProphet.summaryUrdu}
                             </p>
                         </div>
 
@@ -820,6 +837,9 @@ export default function ProphetsPage() {
                                                             </span>
                                                         )}
                                                     </div>
+                                                    <p className="font-nastaliq text-base sm:text-lg text-emerald-900 leading-[1.9] text-right" dir="rtl" lang="ur">
+                                                        {step.headingUrdu}
+                                                    </p>
                                                     <h4 className="text-base sm:text-xl font-black text-slate-900 leading-tight">
                                                         {step.heading}
                                                     </h4>
@@ -856,13 +876,18 @@ export default function ProphetsPage() {
                                             </div>
                                         </div>
 
-                                        {/* English Detailed Story (multi-paragraph) */}
-                                        <div className="space-y-3">
-                                            {step.detailEnglish.split(/\n\s*\n/).map((para, pIdx) => (
-                                                <p key={pIdx} className="text-sm sm:text-base font-semibold text-slate-800 leading-relaxed">
-                                                    {para.trim()}
-                                                </p>
-                                            ))}
+                                        {/* Urdu Detailed Story Box (FIRST — multi-paragraph) */}
+                                        <div className="bg-amber-50/80 border-2 border-amber-200/90 rounded-2xl p-4 sm:p-5 text-right space-y-2.5" dir="rtl" lang="ur">
+                                            <p className="font-nastaliq text-lg sm:text-xl font-bold text-amber-950 leading-[2]">
+                                                {step.stepNumber}۔ {step.headingUrdu}
+                                            </p>
+                                            <div className="space-y-3">
+                                                {step.detailUrdu.split(/\n\s*\n/).map((para, pIdx) => (
+                                                    <p key={pIdx} className="font-nastaliq text-base sm:text-lg text-slate-800 leading-[2.4]">
+                                                        {para.trim()}
+                                                    </p>
+                                                ))}
+                                            </div>
                                         </div>
 
                                         {/* Verified Quranic Ayat Block (Arabic + Urdu + English) */}
@@ -872,16 +897,16 @@ export default function ProphetsPage() {
                                                     <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-black uppercase tracking-wider">
                                                         <BookOpen size={12} /> Quranic Ayat · {formatQuranRefForSpeech(verse.ref, 'en')}
                                                     </span>
-                                                    <span className="font-nastaliq text-sm text-emerald-900 font-bold" dir="rtl">
+                                                    <span className="font-nastaliq text-sm text-emerald-900 font-bold" dir="rtl" lang="ur">
                                                         قرآنِ مجید سے براہِ راست حوالہ
                                                     </span>
                                                 </div>
 
-                                                <p className="font-arabic text-2xl sm:text-3xl text-emerald-950 text-right leading-[2.3]" dir="rtl">
+                                                <p className="font-arabic text-2xl sm:text-3xl text-emerald-950 text-right leading-[2.3]" dir="rtl" lang="ar">
                                                     ﴿ {verse.arabic} ﴾
                                                 </p>
 
-                                                <div className="pt-2.5 border-t border-emerald-200/80 text-right" dir="rtl">
+                                                <div className="pt-2.5 border-t border-emerald-200/80 text-right" dir="rtl" lang="ur">
                                                     <p className="font-nastaliq text-base sm:text-lg text-slate-800 leading-[2.35]">
                                                         {verse.urdu}
                                                     </p>
@@ -900,18 +925,13 @@ export default function ProphetsPage() {
                                             </div>
                                         )}
 
-                                        {/* Urdu Detailed Story Box (multi-paragraph) */}
-                                        <div className="bg-amber-50/80 border-2 border-amber-200/90 rounded-2xl p-4 sm:p-5 text-right space-y-2.5" dir="rtl">
-                                            <p className="font-nastaliq text-lg sm:text-xl font-bold text-amber-950 leading-[2]">
-                                                {step.stepNumber}۔ {step.headingUrdu}
-                                            </p>
-                                            <div className="space-y-3">
-                                                {step.detailUrdu.split(/\n\s*\n/).map((para, pIdx) => (
-                                                    <p key={pIdx} className="font-nastaliq text-base sm:text-lg text-slate-800 leading-[2.4]">
-                                                        {para.trim()}
-                                                    </p>
-                                                ))}
-                                            </div>
+                                        {/* English Detailed Story (SECOND — multi-paragraph) */}
+                                        <div className="space-y-3">
+                                            {step.detailEnglish.split(/\n\s*\n/).map((para, pIdx) => (
+                                                <p key={pIdx} className="text-sm sm:text-base font-semibold text-slate-800 leading-relaxed">
+                                                    {para.trim()}
+                                                </p>
+                                            ))}
                                         </div>
 
                                         {/* Verified Reference */}
@@ -927,26 +947,28 @@ export default function ProphetsPage() {
                         </div>
                     </section>
 
-                    {/* Key Lessons & Takeaways */}
+                    {/* Key Lessons & Takeaways (Urdu FIRST) */}
                     <section className="bg-emerald-50 rounded-[2rem] p-5 sm:p-6 border-4 border-white shadow-[0_8px_0_rgba(0,0,0,0.07)] space-y-4">
-                        <h3 className="text-sm font-black uppercase tracking-wider text-emerald-900">
-                            Key Lessons &amp; Timeless Takeaways
-                        </h3>
-                        <ul className="space-y-2">
-                            {activeProphet.keyLessonsEnglish.map((lesson, i) => (
-                                <li key={i} className="flex items-start gap-2.5 text-sm font-bold text-slate-800">
-                                    <CheckCircle2 size={16} className="text-emerald-600 shrink-0 mt-0.5" />
-                                    <span>{lesson}</span>
-                                </li>
-                            ))}
-                        </ul>
-                        <div className="pt-3 border-t border-emerald-200/80 text-right space-y-1.5" dir="rtl">
-                            <p className="font-nastaliq text-lg font-bold text-emerald-950">اہم اسباق و نصیحتیں</p>
+                        <div className="text-right space-y-1.5" dir="rtl" lang="ur">
+                            <p className="font-nastaliq text-xl font-bold text-emerald-950">اہم اسباق و نصیحتیں</p>
                             {activeProphet.keyLessonsUrdu.map((u, i) => (
-                                <p key={i} className="font-nastaliq text-base sm:text-lg text-slate-800 leading-[2.2]">
+                                <p key={i} className="font-nastaliq text-base sm:text-lg text-slate-800 leading-[2.25]">
                                     • {u}
                                 </p>
                             ))}
+                        </div>
+                        <div className="pt-3 border-t border-emerald-200/80 space-y-2">
+                            <h3 className="text-sm font-black uppercase tracking-wider text-emerald-900">
+                                Key Lessons &amp; Timeless Takeaways
+                            </h3>
+                            <ul className="space-y-2">
+                                {activeProphet.keyLessonsEnglish.map((lesson, i) => (
+                                    <li key={i} className="flex items-start gap-2.5 text-sm font-bold text-slate-800">
+                                        <CheckCircle2 size={16} className="text-emerald-600 shrink-0 mt-0.5" />
+                                        <span>{lesson}</span>
+                                    </li>
+                                ))}
+                            </ul>
                         </div>
                         <p className="text-xs font-black text-slate-600 pt-2 border-t border-emerald-200/70">
                             Primary Sources: {activeProphet.primaryReferences}

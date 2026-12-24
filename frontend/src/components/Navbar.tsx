@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { BookOpen, MessageCircle, Home, Star, GraduationCap, ScrollText, Bookmark, Compass, Heart, Atom, ListChecks } from 'lucide-react';
+import { BookOpen, MessageCircle, Home, Star, GraduationCap, ScrollText, Bookmark, Compass, Atom, ListChecks } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useGamification } from '../contexts/GamificationContext';
 import LevelsAndAchievementsModal from './LevelsAndAchievementsModal';
 
 const Navbar: React.FC = () => {
     const location = useLocation();
-    const { points, level, streak, quranBookmarks, surahBookmarks, hadithBookmarks } = useGamification();
+    const { points, level, quranBookmarks, surahBookmarks, hadithBookmarks } = useGamification();
     const [isLevelsModalOpen, setIsLevelsModalOpen] = useState(false);
 
     const totalSaved = quranBookmarks.length + surahBookmarks.length + hadithBookmarks.length;
@@ -49,7 +49,7 @@ const Navbar: React.FC = () => {
             idleClass: 'bg-cyan-50/90 hover:bg-cyan-100 text-cyan-700 border-cyan-200',
         },
         {
-            to: '/bookmarks', icon: Bookmark, label: totalSaved > 0 ? `Saved (${totalSaved})` : 'Saved',
+            to: '/bookmarks', icon: Bookmark, label: 'Saved', badge: totalSaved > 0 ? totalSaved : undefined,
             activeBg: 'bg-rose-500', activeBorder: 'border-rose-700', shadowColor: 'shadow-rose-300/60',
             idleClass: 'bg-rose-50/90 hover:bg-rose-100 text-rose-700 border-rose-200',
         },
@@ -67,16 +67,8 @@ const Navbar: React.FC = () => {
 
     return (
         <>
-            {/* Compact Top-Right Streak (Heart) + Level Badge */}
-            <div className="fixed top-4 right-4 z-50 flex items-center gap-2">
-                <div
-                    className="bg-white px-3 py-1.5 rounded-full shadow-[0_4px_0_#f43f5e] border-2 border-rose-200 flex items-center gap-1.5"
-                    title="Daily streak"
-                >
-                    <Heart className="text-rose-500 fill-rose-500" size={16} />
-                    <span className="font-black text-slate-800 text-xs sm:text-sm tabular-nums">{streak}</span>
-                </div>
-
+            {/* Compact Top-Right Level & Score Badge (streak already shown on Home hero) */}
+            <div className="fixed top-2.5 right-3 sm:top-4 sm:right-4 z-50 flex items-center">
                 <button
                     type="button"
                     onClick={() => setIsLevelsModalOpen(true)}
@@ -86,12 +78,12 @@ const Navbar: React.FC = () => {
                     <motion.div
                         whileHover={{ scale: 1.05 }}
                         whileTap={{ scale: 0.95 }}
-                        className="bg-white px-3 py-1.5 rounded-full shadow-[0_4px_0_#fbbf24] border-2 border-amber-200 flex items-center gap-1.5 active:shadow-none active:translate-y-[4px] transition-all"
+                        className="bg-white px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full shadow-[0_4px_0_#fbbf24] border-2 border-amber-200 flex items-center gap-1.5 active:shadow-none active:translate-y-[4px] transition-all"
                     >
                         <span className="text-[10px] font-black bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded-full uppercase">
                             Lvl {level}
                         </span>
-                        <Star className="text-amber-400 fill-amber-400" size={16} strokeWidth={2.5} />
+                        <Star className="text-amber-400 fill-amber-400" size={15} strokeWidth={2.5} />
                         <span className="font-black text-slate-700 text-xs sm:text-sm tabular-nums">{points}</span>
                     </motion.div>
                 </button>
@@ -102,26 +94,31 @@ const Navbar: React.FC = () => {
                 onClose={() => setIsLevelsModalOpen(false)}
             />
 
-            {/* Restored Original Friendly Floating Bottom Nav (distinct colors matching HomeScreen) */}
-            <nav className="fixed bottom-4 left-1/2 -translate-x-1/2 bg-white/98 backdrop-blur-2xl p-2 rounded-[2rem] shadow-[0_14px_36px_rgba(0,0,0,0.2)] border-2 border-slate-200/90 flex gap-1 sm:gap-2 z-50 max-w-[97vw] overflow-x-auto scrollbar-hide">
+            {/* Bottom Nav: full-width edge-to-edge 2x5 large readable grid on mobile; centered floating row on desktop */}
+            <nav className="fixed bottom-0 left-0 right-0 w-full max-w-none bg-white/98 backdrop-blur-2xl px-1.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] rounded-t-2xl rounded-b-none border-t-2 border-x-0 border-b-0 border-slate-200 shadow-[0_-8px_28px_rgba(0,0,0,0.14)] z-50 grid grid-cols-5 gap-1 md:bottom-4 md:left-1/2 md:right-auto md:-translate-x-1/2 md:w-auto md:max-w-[98vw] md:p-2 md:rounded-[2rem] md:border-2 md:shadow-[0_14px_36px_rgba(0,0,0,0.2)] md:flex md:flex-nowrap md:gap-1.5 lg:gap-2">
                 {navItems.map(item => {
                     const isActive = item.to === '/'
                         ? location.pathname === '/'
                         : location.pathname.startsWith(item.to);
                     const Icon = item.icon;
                     return (
-                        <Link key={item.to} to={item.to} className="relative group shrink-0">
+                        <Link key={item.to} to={item.to} className="relative group block md:shrink-0">
                             <motion.div
                                 whileHover={{ scale: 1.05 }}
                                 whileTap={{ scale: 0.95 }}
-                                className={`flex flex-col items-center justify-center w-11 h-12 sm:w-15 sm:h-14 md:w-[74px] md:h-16 rounded-2xl transition-all duration-200 border-b-4 active:border-b-0 active:translate-y-1 ${
+                                className={`relative flex flex-col items-center justify-center w-full h-14 md:w-[68px] md:h-15 lg:w-[74px] lg:h-16 px-0.5 rounded-xl md:rounded-2xl transition-all duration-200 border-b-[3px] md:border-b-4 active:border-b-0 active:translate-y-0.5 ${
                                     isActive
                                         ? `${item.activeBg} ${item.activeBorder} text-white shadow-lg ${item.shadowColor}`
                                         : item.idleClass
                                 }`}
                             >
-                                <Icon strokeWidth={2.6} className="w-4 h-4 sm:w-5 sm:h-5" />
-                                <span className="text-[9px] sm:text-[10px] font-black mt-0.5 uppercase tracking-wide truncate max-w-full px-1">
+                                {'badge' in item && item.badge !== undefined && (
+                                    <span className="absolute -top-1 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-rose-600 text-white text-[9px] font-black leading-[17px] text-center shadow-sm tabular-nums">
+                                        {item.badge}
+                                    </span>
+                                )}
+                                <Icon strokeWidth={2.5} className="w-5 h-5 shrink-0" />
+                                <span className="text-[10px] sm:text-[11px] md:text-[10px] font-black mt-1 leading-tight tracking-tight whitespace-nowrap">
                                     {item.label}
                                 </span>
                             </motion.div>

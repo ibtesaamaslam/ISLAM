@@ -750,20 +750,20 @@ export default function LearnHub() {
                                             </div>
                                         </div>
 
-                                        {seerahLang !== 'ur' && (
-                                            <div className="space-y-1">
-                                                <h2 className="text-2xl sm:text-3xl font-black">{era.title}</h2>
-                                                <p className="text-xs sm:text-sm font-bold text-emerald-50">{era.summary}</p>
-                                            </div>
-                                        )}
                                         {seerahLang !== 'en' && eraUr && (
-                                            <div className={`space-y-1 ${seerahLang === 'both' ? 'pt-2 border-t border-white/20' : ''}`} dir="rtl">
+                                            <div className="space-y-1" dir="rtl" lang="ur">
                                                 <h2 className="font-nastaliq text-2xl sm:text-3xl text-amber-100 leading-[2.1] text-right">
                                                     {eraUr.title}
                                                 </h2>
                                                 <p className="font-nastaliq text-base sm:text-lg text-emerald-50 leading-[2.2] text-right">
                                                     {eraUr.summary}
                                                 </p>
+                                            </div>
+                                        )}
+                                        {seerahLang !== 'ur' && (
+                                            <div className={`space-y-1 ${seerahLang === 'both' && eraUr ? 'pt-2 border-t border-white/20' : ''}`}>
+                                                <h2 className="text-2xl sm:text-3xl font-black">{era.title}</h2>
+                                                <p className="text-xs sm:text-sm font-bold text-emerald-50">{era.summary}</p>
                                             </div>
                                         )}
                                     </div>
@@ -1569,13 +1569,13 @@ export default function LearnHub() {
                                                     </button>
                                                 </div>
                                             </div>
-                                            <h2 className="text-xl font-black text-slate-900 leading-snug">{topic.title}</h2>
-                                            <p className="font-arabic text-2xl text-emerald-800 text-right leading-[2.1]" dir="rtl">
+                                            <p className="font-arabic text-2xl text-emerald-800 text-right leading-[2.1]" dir="rtl" lang="ar">
                                                 {topic.arabicConcept}
                                             </p>
-                                            <p className="font-nastaliq text-lg text-slate-800 text-right bg-amber-50/70 p-3 rounded-2xl border border-amber-200 leading-[2.3]" dir="rtl">
+                                            <p className="font-nastaliq text-lg text-slate-800 text-right bg-amber-50/70 p-3 rounded-2xl border border-amber-200 leading-[2.3]" dir="rtl" lang="ur">
                                                 {topic.urduSummary}
                                             </p>
+                                            <h2 className="text-xl font-black text-slate-900 leading-snug">{topic.title}</h2>
                                             <p className="text-sm font-bold text-slate-700 leading-relaxed">
                                                 {topic.adultGuide}
                                             </p>

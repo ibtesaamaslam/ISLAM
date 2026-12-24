@@ -72,12 +72,24 @@ function cleanGrammarForSpeech(text: string, langCode: 'ar' | 'ur' | 'en'): stri
             .replace(/صلي\s*الله\s*عليه\s*و\s*سلم/g, ' صلی اللہ علیہ وسلم ')
             .replace(/\(PBUH\)|\(SAW\)|\(S\.A\.W\.?\)|\bPBUH\b|\bSAW\b/gi, ' صلی اللہ علیہ وسلم ')
             .replace(/ؓ/g, ' رضی اللہ عنہ ')
+            .replace(/رضی\s*اللہ\s*عنہما/g, ' رضی اللہ عنہما ')
             .replace(/رضی\s*اللہ\s*عنہا|رضي\s*الله\s*عنها/g, ' رضی اللہ عنہا ')
             .replace(/رضی\s*اللہ\s*عنہم|رضي\s*الله\s*عنهم/g, ' رضی اللہ عنہم ')
             .replace(/رضی\s*اللہ\s*عنہ|رضي\s*الله\s*عنه/g, ' رضی اللہ عنہ ')
             .replace(/\(RA\)|\(R\.A\.?\)|\bRA\b/gi, ' رضی اللہ عنہ ')
+            .replace(/عَلَيْهِمَا\s*السَّلَامُ?|عليهما\s*السلام|علیہما\s*السلام/g, ' علیہما السلام ')
+            .replace(/عَلَيْهِمُ?\s*السَّلَامُ?|عليهم\s*السلام|علیہم\s*السلام/g, ' علیہم السلام ')
+            .replace(/عَلَيْهَا\s*السَّلَامُ?|عليها\s*السلام|علیہا\s*السلام/g, ' علیہا السلام ')
             .replace(/عَلَيْهِ\s*السَّلَامُ?|عليه\s*السلام/g, ' علیہ السلام ')
             .replace(/\(AS\)|\(A\.S\.?\)|\bAS\b/gi, ' علیہ السلام ')
+            .replace(/رحمہم\s*اللہ|رحمهم\s*الله/g, ' رحمہم اللہ ')
+            .replace(/رحمہما\s*اللہ|رحمهما\s*الله/g, ' رحمہما اللہ ')
+            .replace(/رحمہ\s*اللہ|رحمه\s*الله/g, ' رحمہ اللہ ')
+            .replace(/سبحانہ\s*و\s*تعالیٰ?|سبحانه\s*وتعالى/g, ' سبحانہ و تعالی ')
+            .replace(/تبارک\s*و\s*تعالیٰ?/g, ' تبارک و تعالی ')
+            .replace(/عز\s*و\s*جل|عزوجل/g, ' عزوجل ')
+            .replace(/جَلَّ\s*جَلَالُهُ?|جل\s*جلالہ/g, ' جل جلالہ ')
+            .replace(/جل\s*شانہ/g, ' جل شانہ ')
             .replace(/تَعَالَى|تعالیٰ/g, 'تعالی')
             .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
             .replace(/\bSurah\s+([A-Za-z'\-\s]+?)\s+(\d+):(\d+)(?:[–\-](\d+))?/gi, (_m, _name, _ch, v1, v2) =>
@@ -89,6 +101,7 @@ function cleanGrammarForSpeech(text: string, langCode: 'ar' | 'ur' | 'en'): stri
             .replace(/\([A-Za-z0-9\s.,'\-/:;&]+\)/g, ' ')
             .replace(/[A-Za-z]+/g, ' ')
             .replace(/[•▪▸►◆●]/g, '۔ ')
+            .replace(/\s*[—–]\s*/g, '، ')
             .replace(/ك/g, 'ک')
             .replace(/ي/g, 'ی')
             .replace(/ة/g, 'ہ')
@@ -232,7 +245,7 @@ async function hashCacheKey(raw: string): Promise<string> {
         h2 ^= c + i;
         h2 = Math.imul(h2, 0x85ebca6b);
     }
-    return `v3_${(h1 >>> 0).toString(16)}_${(h2 >>> 0).toString(16)}_${raw.length}`;
+    return `v4_${(h1 >>> 0).toString(16)}_${(h2 >>> 0).toString(16)}_${raw.length}`;
 }
 
 async function getIdbClip(key: string): Promise<TtsAudioPayload | null> {
@@ -323,7 +336,7 @@ export async function prefetchAiVoiceSequence(segments: VoiceSequenceSegment[]):
         const speakable = cleanGrammarForSpeech(seg.text, langCode);
         if (!speakable) continue;
         const langTag = langCode === 'ar' ? 'ar-SA' : langCode === 'ur' ? 'ur-PK' : 'en-GB';
-        const chunks = chunkTextBySentences(speakable, 3200);
+        const chunks = chunkTextBySentences(speakable, 1200);
         // Only warm the first chunk gently to avoid network congestion
         if (chunks[0]) {
             await fetchTtsPayload(chunks[0], langTag);
@@ -358,7 +371,7 @@ export function playAiVoiceSequence(
         const speakable = cleanGrammarForSpeech(seg.text, langCode);
         if (!speakable) return;
         const langTag = langCode === 'ar' ? 'ar-SA' : langCode === 'ur' ? 'ur-PK' : 'en-GB';
-        const chunks = chunkTextBySentences(speakable, 3200);
+        const chunks = chunkTextBySentences(speakable, 1200);
         chunks.forEach((chunk, ci) => {
             prepared.push({
                 chunk,
